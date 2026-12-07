@@ -57,6 +57,14 @@ name = "pqbench_interface"
 version = "0.1.0"
 
 [[package]]
+name = "pqbench_lms"
+version = "0.1.0"
+dependencies = [
+ "corelib_imports",
+ "snforge_std",
+]
+
+[[package]]
 name = "pqbench_ml_dsa_44"
 version = "0.1.0"
 dependencies = [
@@ -98,6 +106,7 @@ dependencies = [
  "pqbench_falcon_512",
  "pqbench_hss",
  "pqbench_interface",
+ "pqbench_lms",
  "pqbench_slh_dsa",
  "snforge_std",
 ]

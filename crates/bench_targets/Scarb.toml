@@ -13,6 +13,7 @@ pqbench_ecdsa_stark = { path = "../ecdsa_stark" }
 pqbench_falcon_512 = { path = "../falcon_512" }
 pqbench_slh_dsa = { path = "../slh_dsa" }
 pqbench_hss = { path = "../hss" }
+pqbench_lms = { path = "../lms" }
 
 [dev-dependencies]
 snforge_std.workspace = true

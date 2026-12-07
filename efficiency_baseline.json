@@ -263,6 +263,139 @@
       "baseline": "bench_validate_base_ratchet_second",
       "l2_gas": 3632742,
       "steps": 26759
+    },
+    "validate_std_hss_w1_normal": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_hss_w1_normal",
+      "baseline": "bench_validate_base_std_hss_w1_normal",
+      "l2_gas": 30221480,
+      "steps": 85291
+    },
+    "validate_std_hss_w1_normal_second": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_hss_w1_normal_second",
+      "baseline": "bench_validate_base_std_hss_w1_normal_second",
+      "l2_gas": 28828851,
+      "steps": 82225
+    },
+    "validate_std_hss_w1_switch": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_hss_w1_switch",
+      "baseline": "bench_validate_base_std_hss_w1_switch",
+      "l2_gas": 59414555,
+      "steps": 167834
+    },
+    "validate_std_hss_w1_switch_second": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_hss_w1_switch_second",
+      "baseline": "bench_validate_base_std_hss_w1_switch_second",
+      "l2_gas": 62400140,
+      "steps": 174416
+    },
+    "validate_std_ratchet_w1": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w1",
+      "baseline": "bench_validate_base_std_ratchet_w1",
+      "l2_gas": 28660814,
+      "steps": 82093
+    },
+    "validate_std_ratchet_w1_ground": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w1_ground",
+      "baseline": "bench_validate_base_std_ratchet_w1_ground",
+      "l2_gas": 25278715,
+      "steps": 74647
+    },
+    "validate_std_ratchet_w1_hi": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w1_hi",
+      "baseline": "bench_validate_base_std_ratchet_w1_hi",
+      "l2_gas": 34230390,
+      "steps": 94349
+    },
+    "validate_std_ratchet_w1_lo": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w1_lo",
+      "baseline": "bench_validate_base_std_ratchet_w1_lo",
+      "l2_gas": 28262920,
+      "steps": 81217
+    },
+    "validate_std_ratchet_w1_second": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w1_second",
+      "baseline": "bench_validate_base_std_ratchet_w1_second",
+      "l2_gas": 31247125,
+      "steps": 87787
+    },
+    "validate_std_ratchet_w2": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w2",
+      "baseline": "bench_validate_base_std_ratchet_w2",
+      "l2_gas": 32031498,
+      "steps": 81196
+    },
+    "validate_std_ratchet_w2_hi": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w2_hi",
+      "baseline": "bench_validate_base_std_ratchet_w2_hi",
+      "l2_gas": 41440924,
+      "steps": 100896
+    },
+    "validate_std_ratchet_w2_lo": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w2_lo",
+      "baseline": "bench_validate_base_std_ratchet_w2_lo",
+      "l2_gas": 31997208,
+      "steps": 80872
+    },
+    "validate_std_ratchet_w4": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w4",
+      "baseline": "bench_validate_base_std_ratchet_w4",
+      "l2_gas": 83757814,
+      "steps": 183259
+    },
+    "validate_std_ratchet_w4_hi": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w4_hi",
+      "baseline": "bench_validate_base_std_ratchet_w4_hi",
+      "l2_gas": 89614794,
+      "steps": 195347
+    },
+    "validate_std_ratchet_w4_lo": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_std_ratchet_w4_lo",
+      "baseline": "bench_validate_base_std_ratchet_w4_lo",
+      "l2_gas": 66190734,
+      "steps": 147035
+    },
+    "sha256_1block": {
+      "package": "pqbench_lms",
+      "test": "bench_sha256_1block",
+      "baseline": "bench_base_sha256_1block",
+      "l2_gas": 850475,
+      "steps": 1956
+    },
+    "sha256_2block": {
+      "package": "pqbench_lms",
+      "test": "bench_sha256_2block",
+      "baseline": "bench_base_sha256_2block",
+      "l2_gas": 1705790,
+      "steps": 3953
+    },
+    "shake192_1block": {
+      "package": "pqbench_lms",
+      "test": "bench_shake192_1block",
+      "baseline": "bench_base_shake192_1block",
+      "l2_gas": 216417,
+      "steps": 691
+    },
+    "shake192_36block": {
+      "package": "pqbench_lms",
+      "test": "bench_shake192_36block",
+      "baseline": "bench_base_shake192_36block",
+      "l2_gas": 6221202,
+      "steps": 10482
     }
   }
 }

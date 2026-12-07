@@ -22,6 +22,8 @@ src/
   falcon_512.cairo   # Falcon512Account (hint) + Falcon512DirectAccount (direct)
                      #   + Falcon512ShakeAccount (SHAKE-256) + Falcon512PoseidonAccount
                      #   + Falcon512ShakeDirectAccount (SHAKE-256 direct)
+  lms_std.cairo      # StdRatchetW1/W2/W4Account + StdHssW1Account (NIST SP 800-208
+                     #   SHAKE256/192 LMS, verified by pqbench_lms)
 ```
 
 ## Current efficiency
@@ -60,3 +62,18 @@ step cap.
 | `HssLmots4H10Account` | subtree switch, inside `validate` | 9,280,984 | 66,887 |
 | `HssWotsc4H10Account` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 31,866,244 | 209,199 |
 | `RatchetAccount` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 31,914,244 | 209,677 |
+| `StdRatchetW1Account` | LMOTS_SHAKE_N24_W1 ratchet transaction, C ground, inside `validate` | 25,278,715 | 74,647 |
+| `StdRatchetW1Account` | LMOTS_SHAKE_N24_W1 ratchet transaction, low-step fixture, inside `validate` | 28,262,920 | 81,217 |
+| `StdRatchetW1Account` | LMOTS_SHAKE_N24_W1 ratchet transaction, inside `validate` | 28,660,814 | 82,093 |
+| `StdHssW1Account` | HSS normal, second fixture, inside `validate` | 28,828,851 | 82,225 |
+| `StdHssW1Account` | HSS normal, inside `validate` | 30,221,480 | 85,291 |
+| `StdRatchetW1Account` | LMOTS_SHAKE_N24_W1 ratchet transaction, second fixture, inside `validate` | 31,247,125 | 87,787 |
+| `StdRatchetW2Account` | LMOTS_SHAKE_N24_W2 ratchet transaction, low-step fixture, inside `validate` | 31,997,208 | 80,872 |
+| `StdRatchetW2Account` | LMOTS_SHAKE_N24_W2 ratchet transaction, inside `validate` | 32,031,498 | 81,196 |
+| `StdRatchetW1Account` | LMOTS_SHAKE_N24_W1 ratchet transaction, high-step fixture, inside `validate` | 34,230,390 | 94,349 |
+| `StdRatchetW2Account` | LMOTS_SHAKE_N24_W2 ratchet transaction, high-step fixture, inside `validate` | 41,440,924 | 100,896 |
+| `StdHssW1Account` | HSS switch, inside `validate` | 59,414,555 | 167,834 |
+| `StdHssW1Account` | HSS switch, second fixture, inside `validate` | 62,400,140 | 174,416 |
+| `StdRatchetW4Account` | LMOTS_SHAKE_N24_W4 ratchet transaction, low-step fixture, inside `validate` | 66,190,734 | 147,035 |
+| `StdRatchetW4Account` | LMOTS_SHAKE_N24_W4 ratchet transaction, inside `validate` | 83,757,814 | 183,259 |
+| `StdRatchetW4Account` | LMOTS_SHAKE_N24_W4 ratchet transaction, high-step fixture, inside `validate` | 89,614,794 | 195,347 |
