@@ -755,12 +755,12 @@ fn blake_adrs_prefix(layer: u32, tree: u64) -> (u32, u32, u32) {
 /// ADRSc word 4 for `w2` (below 256) and the high half of `w3`, and the low half of word 5
 /// holding the low half of `w3` (little-endian words).
 #[inline(always)]
-fn blake_var_words(w2: u32, w3: u32) -> (u32, u32) {
+fn blake_var_words(w2: u32, w3: u32) -> (u32, B16) {
     let (w3h, w3l) = bounded_int_div_rem(w3, POW16_NZ);
     let hi: Shl16 = bounded_int_mul(swap16b(w3h), POW16_U);
     let w2s: W2Shl8 = bounded_int_mul(w2, POW8_U);
     let word4: u32 = downcast(bounded_int_add(w2s, hi)).unwrap();
-    (word4, upcast(swap16b(w3l)))
+    (word4, swap16b(w3l))
 }
 
 type Pow8 = UnitInt<0x100>;
@@ -1255,8 +1255,8 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
             64 + 38,
             BoxTrait::new(
                 [
-                    w0, w1, w2_, w3_, w4, upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + w5lo,
-                    join16(bl, ah), join16(cl, bh), join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
+                    w0, w1, w2_, w3_, w4, join16(al, w5lo), join16(bl, ah), join16(cl, bh),
+                    join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
                 ],
             ),
         )
@@ -1283,9 +1283,9 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
             64 + 54,
             BoxTrait::new(
                 [
-                    w0, w1, w2_, w3_, w4, upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + w5lo,
-                    join16(bl, ah), join16(cl, bh), join16(dl, ch), join16(el, dh), join16(fl, eh),
-                    join16(gl, fh), join16(hl, gh), upcast(hh), 0, 0,
+                    w0, w1, w2_, w3_, w4, join16(al, w5lo), join16(bl, ah), join16(cl, bh),
+                    join16(dl, ch), join16(el, dh), join16(fl, eh), join16(gl, fh), join16(hl, gh),
+                    upcast(hh), 0, 0,
                 ],
             ),
         )
