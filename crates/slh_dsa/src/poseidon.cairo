@@ -132,6 +132,12 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
         v
     }
 
+    fn wots_pk<P, +SlhParams<P>>(
+        ctx: @felt252, layer: u32, tree: u64, leaf: u32, node: felt252, ref sig: Span<felt252>,
+    ) -> Option<felt252> {
+        crate::verify::wots_pk_generic::<P, PoseidonBackend>(ctx, layer, tree, leaf, node, ref sig)
+    }
+
     fn h_msg<P, +SlhParams<P>>(
         r: felt252, pk_seed: felt252, pk_root: felt252, msg: @felt252,
     ) -> (u256, u128) {

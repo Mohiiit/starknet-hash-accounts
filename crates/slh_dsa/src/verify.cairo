@@ -148,17 +148,7 @@ fn verify_inner<
         }
 
         // WOTS+ public key from signature (Algorithm 8).
-        let digits = wots_digits::<P>(H::wots_msg(node));
-        let wots_base = H::base(@ctx, layer, tree, WOTS_HASH, leaf);
-        let mut tmp: Array<H::Value> = array![];
-        let mut chain: u32 = 0;
-        for digit in digits {
-            let v = H::decode(*sig.pop_front()?)?;
-            tmp.append(H::chain(@ctx, @wots_base, chain, v, digit, PP::W - 1));
-            chain += 1;
-        }
-        let pk_base = H::base(@ctx, layer, tree, WOTS_PK, leaf);
-        node = H::t(@ctx, @pk_base, tmp.span());
+        node = H::wots_pk::<P>(@ctx, layer, tree, leaf, node, ref sig)?;
 
         // XMSS root from the authentication path.
         let tree_base = H::base(@ctx, layer, tree, TREE, 0);
@@ -179,6 +169,33 @@ fn verify_inner<
         layer += 1;
     }
     Some(H::equal(node, pk_root))
+}
+
+/// The WOTS+ public key from a signature (FIPS 205 Algorithm 8) through the generic
+/// [`TweakableHash`] methods: the digits of `node`, each chain completed from its signature
+/// value, then `T_len` over the chain ends. Reads `len` felts from the front of `sig`.
+pub fn wots_pk_generic<
+    P,
+    T,
+    impl PP: SlhParams<P>,
+    impl H: TweakableHash<T>,
+    +Drop<H::Value>,
+    +Copy<H::Value>,
+    +Drop<H::Base>,
+>(
+    ctx: @H::Ctx, layer: u32, tree: u64, leaf: u32, node: H::Value, ref sig: Span<felt252>,
+) -> Option<H::Value> {
+    let digits = wots_digits::<P>(H::wots_msg(node));
+    let wots_base = H::base(ctx, layer, tree, WOTS_HASH, leaf);
+    let mut tmp: Array<H::Value> = array![];
+    let mut chain: u32 = 0;
+    for digit in digits {
+        let v = H::decode(*sig.pop_front()?)?;
+        tmp.append(H::chain(ctx, @wots_base, chain, v, digit, PP::W - 1));
+        chain += 1;
+    }
+    let pk_base = H::base(ctx, layer, tree, WOTS_PK, leaf);
+    Some(H::t(ctx, @pk_base, tmp.span()))
 }
 
 /// The `len1 + len2` WOTS+ digits of the 16-byte message `m` (a big-endian integer):
