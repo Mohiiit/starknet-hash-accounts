@@ -1396,3 +1396,57 @@ fn bench_validate_hss_wotsc2_h10_normal2() {
     start_cheat_signature_global(sig.span());
     assert!(account.validate(array![]) == starknet::VALIDATED);
 }
+
+/// Chains are correct for the digits of Q, so only the WOTS+C encoding check rejects it:
+/// digit sum not S (z = 0).
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_hss_wotsc4_h10_b6_rejects_unground() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    send(
+        account,
+        *pqbench_hss::fixtures::wotsc4_h10_b6::msgs().at(0),
+        pqbench_hss::fixtures::wotsc4_h10_b6::switch(),
+    );
+    send(
+        account,
+        pqbench_hss::fixtures::wotsc4_h10_b6::unground_msg(),
+        pqbench_hss::fixtures::wotsc4_h10_b6::unground(),
+    );
+}
+
+/// Chains are correct for the digits of Q, so only the WOTS+C encoding check rejects it:
+/// kept digits sum to S but a dropped digit is nonzero (z = 2).
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_hss_wotsc4_h10_rejects_unground() {
+    let account = deploy("HssWotsc4H10Account", pqbench_hss::fixtures::wotsc4_h10::top_key());
+    send(
+        account,
+        *pqbench_hss::fixtures::wotsc4_h10::msgs().at(0),
+        pqbench_hss::fixtures::wotsc4_h10::switch(),
+    );
+    send(
+        account,
+        pqbench_hss::fixtures::wotsc4_h10::unground_msg(),
+        pqbench_hss::fixtures::wotsc4_h10::unground(),
+    );
+}
+
+/// Chains are correct for the digits of Q, so only the WOTS+C encoding check rejects it:
+/// digit sum not S (z = 0).
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_hss_wotsc2_h10_rejects_unground() {
+    let account = deploy("HssWotsc2H10Account", pqbench_hss::fixtures::wotsc2_h10::top_key());
+    send(
+        account,
+        *pqbench_hss::fixtures::wotsc2_h10::msgs().at(0),
+        pqbench_hss::fixtures::wotsc2_h10::switch(),
+    );
+    send(
+        account,
+        pqbench_hss::fixtures::wotsc2_h10::unground_msg(),
+        pqbench_hss::fixtures::wotsc2_h10::unground(),
+    );
+}

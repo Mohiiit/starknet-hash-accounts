@@ -126,3 +126,36 @@ pub fn normal2() -> Array<felt252> {
         0x8f1635ab71e54247199a412e4758da7d,
     ]
 }
+
+/// A normal signature whose chains are correct for the digits of its Q, but whose Q
+/// breaks the WOTS+C encoding (wrong digit sum, or a nonzero dropped digit).
+pub fn unground() -> Array<felt252> {
+    array![
+        0x0, 0xc07, 0x8f000000, 0x9edc0e0ccce187b0f47bce104ebbe8a1,
+        0x50deec1b037e19e7701953b8df8ff4e0, 0xe972f2ad9577b4532a7a39cf7b0c23a8,
+        0x39800f47eabd20d2ae81aa0a91664a77, 0xa979390ffc2a0303bc16dd6c015acd91,
+        0xb2b52e1a07264a63cfaefee482a82eff, 0x3d8408bcc62821b63a5cbcc91e9dac5a,
+        0xec82f4330bb5f05aa2520d1fa0cdc170, 0x73e050d2f1d4c4974af28d173cacfd14,
+        0xa40220e7d5fe03abb43b3aaf3ffb9103, 0x9a66f7d757941bf3f67514190786fb94,
+        0xf59cd5dea405d4213d348d543d713d12, 0xffa4e653e700c1cfe7c0a2e19d7741a2,
+        0x526affb938a127b8dddc04e411185cf3, 0x2257fde6317ab4b39900bd23aba1c386,
+        0x6bd2ad1aa229dfc63b91b220266dc097, 0x7b193ed4f558766f0e4b08a8466ea65b,
+        0x37aea9575963771a259364f22d37a740, 0x7347e6bb538b5d2673580c5aebcb1057,
+        0xfd7d71196a1e8570dd00558e54ee8301, 0x72a9c41b221bdac6556aa5f1ba4cf13f,
+        0xfbd558328e3c4f5c15edbe42c010e587, 0x174a9f55788ab54fd519bb8dda1fb79,
+        0x5c2d6b0b0b473249047a4c8331ddf1ad, 0xb813e1d49d9d871bfa2d4ec4463cade0,
+        0xa81a0ab77b33a214c68570d4c52604e9, 0xbef4b4ef2705182a460df86e5464e0c8,
+        0x813e16206ed2241b295a5289abc88479, 0x3e12f0f7241bc5c1fc1842b0624877b9,
+        0xfe4aadca6e8fd8eb932ee9b8c69e2e89, 0xdd677555b0bf663e1adb3bc08f4eb60d,
+        0x44690cebbd4ad298c0e7d06752269d8a, 0xc726a278fdb17abc6dc174566fc1d8ed,
+        0xf350aaf9cbb26b290804030e575ade45, 0x7a27ceef25221c302a20e4fc5dffad01,
+        0x47152f7ad7c68e61f01cab9a94594928, 0xdd3b3d1444c2489b4fb55cf4f5d0e95d,
+        0xc09b231c45ec00f41dc7975248e4411, 0xe1398c4438ebe41d440b27108153df61,
+        0x8f1635ab71e54247199a412e4758da7d,
+    ]
+}
+
+/// The transaction hash the unground signature signs.
+pub fn unground_msg() -> felt252 {
+    0x7745c88b800210fe0141dedc1258bd70732b35ffffaba66e99edf556afadda6
+}

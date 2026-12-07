@@ -666,3 +666,95 @@ pub mod HssWotsc2H8Account {
         }
     }
 }
+
+/// The ratchet account surface (see `pqbench_hss::ratchet`).
+#[starknet::interface]
+pub trait IRatchetAccount<TState> {
+    /// Validates the current transaction's signature for `calls` and moves the ratchet to the
+    /// signed next slot. Returns `VALIDATED` or panics with the reason.
+    fn validate(ref self: TState, calls: Array<Call>) -> felt252;
+    /// The current slot root and slot number.
+    fn ratchet_state(self: @TState) -> pqbench_hss::ratchet::RatchetState;
+    /// Installs a new ratchet `(id, root)` at slot 0. Callable only by the account itself (a
+    /// transaction signed with the backup key).
+    fn rotate_ratchet(ref self: TState, id: felt252, root: felt252);
+}
+
+/// The chain-held BLAKE2s ratchet account: one WOTS+C key per transaction, each signature
+/// naming the next slot of 8 keys, with an SLH-DSA-128s BLAKE2s backup that can only rotate.
+/// Signatures of 38 felts are ratchet signatures; `[2, SLH-DSA signature]` is the backup.
+#[starknet::contract]
+pub mod RatchetAccount {
+    use pqbench_hss::ratchet::{RATCHET_SIG_FELTS, RatchetState, pack, unpack, validate_ratchet};
+    use pqbench_slh_dsa::SlhDsaBlake2s128sVerifier;
+    use starknet::account::Call;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+    use super::TAG_BACKUP;
+
+    #[storage]
+    struct Storage {
+        id: felt252,
+        state: felt252,
+        backup_seed: felt252,
+        backup_root: felt252,
+    }
+
+    /// Stores the ratchet identifier, the root of slot 0, and the SLH-DSA-128s BLAKE2s backup
+    /// key `(backup_seed, backup_root)`.
+    #[constructor]
+    fn constructor(
+        ref self: ContractState,
+        id: felt252,
+        root: felt252,
+        backup_seed: felt252,
+        backup_root: felt252,
+    ) {
+        self.id.write(id);
+        self.state.write(pack(RatchetState { root, slot: 0 }));
+        self.backup_seed.write(backup_seed);
+        self.backup_root.write(backup_root);
+    }
+
+    #[abi(embed_v0)]
+    impl RatchetAccountImpl of super::IRatchetAccount<ContractState> {
+        fn validate(ref self: ContractState, calls: Array<Call>) -> felt252 {
+            let tx_info = starknet::get_tx_info().unbox();
+            let sig = tx_info.signature;
+            if sig.len() == RATCHET_SIG_FELTS {
+                let next = validate_ratchet(
+                    self.id.read(), unpack(self.state.read()), tx_info.transaction_hash, sig,
+                );
+                self.state.write(pack(next));
+            } else if sig.len() > 0 && *sig.at(0) == TAG_BACKUP {
+                let this = starknet::get_contract_address();
+                assert!(
+                    calls.len() == 1
+                        && *calls.at(0).to == this
+                        && *calls.at(0).selector == selector!("rotate_ratchet"),
+                    "backup key only rotates",
+                );
+                let public_key = array![self.backup_seed.read(), self.backup_root.read()];
+                let valid = SlhDsaBlake2s128sVerifier::verify(
+                    tx_info.transaction_hash, public_key.span(), sig.slice(1, sig.len() - 1),
+                );
+                assert!(valid, "invalid backup signature");
+            } else {
+                panic!("invalid signature length");
+            }
+            starknet::VALIDATED
+        }
+
+        fn ratchet_state(self: @ContractState) -> RatchetState {
+            unpack(self.state.read())
+        }
+
+        fn rotate_ratchet(ref self: ContractState, id: felt252, root: felt252) {
+            assert!(
+                starknet::get_caller_address() == starknet::get_contract_address(),
+                "only the account itself",
+            );
+            self.id.write(id);
+            self.state.write(pack(RatchetState { root, slot: 0 }));
+        }
+    }
+}

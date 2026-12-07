@@ -178,3 +178,28 @@ pub impl Wotsc2H8Params of HssParams<Wotsc2H8> {
     const LMS_TYPE_BOT_LE: u32 = 0x80051b2;
     const OTS_TYPE_LE: u32 = 0x21052b2;
 }
+
+/// The ratchet's one-time keys: WOTS+C, 4-bit digits, z = 0 (32 chains), S = 292. Only the
+/// OTS fields are used; a ratchet slot is a height-3 subtree of a virtual height-31 tree
+/// (see `crate::ratchet`), so the tree fields are those dimensions.
+#[derive(Copy, Drop)]
+pub struct Ratchet4 {}
+
+pub impl Ratchet4Params of HssParams<Ratchet4> {
+    const W: u32 = 4;
+    const TOP: u32 = 15;
+    const U: u32 = 32;
+    const P: u32 = 32;
+    const WOTSC: bool = true;
+    const S: u32 = 292;
+    const Z: u32 = 0;
+    const V: u32 = 0;
+    const LS_POW: u32 = 1;
+    const H_TOP: u32 = 28;
+    const H_BOT: u32 = 3;
+    const POW_H_TOP: u32 = 0x10000000;
+    const POW_H_BOT: u32 = 0x8;
+    const POW_H_ALL: u64 = 0x80000000;
+    const LMS_TYPE_BOT_LE: u32 = 0x30051b2;
+    const OTS_TYPE_LE: u32 = 0x41052b2;
+}

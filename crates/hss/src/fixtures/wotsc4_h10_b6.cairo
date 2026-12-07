@@ -124,3 +124,34 @@ pub fn normal2() -> Array<felt252> {
         0x2273fdf4b3a44b4c9e7be3847b60fd2e,
     ]
 }
+
+/// A normal signature whose chains are correct for the digits of its Q, but whose Q
+/// breaks the WOTS+C encoding (wrong digit sum, or a nonzero dropped digit).
+pub fn unground() -> Array<felt252> {
+    array![
+        0x0, 0xc7, 0x0, 0x5db131d5c2bc55721128e4238cab1a3f, 0xe54d69fa9da1f71e4d811021d76e0745,
+        0xbd2a872463f163e8cd0e9863756de8ea, 0xce1e1da1250f34b4157ae71705de1fc4,
+        0xf65335dd23061db5be44fdfd5ebc1373, 0x1e0001cd08ab56afc23c83919c02d48b,
+        0x454766b4d7f023e53d959bc4e6e3b5b3, 0x8a6a9da4240f0faea25c1e31f71faefa,
+        0x14ae858a66a3fa846e0726e3dfd14d83, 0xf6c8e7fdf8eb607dbf2cb718649ebcb8,
+        0xcc93d17e9d15ed112c42b02281ba261b, 0x3aeb6cbab557541028cb65111b021273,
+        0xd36f81d382501f4920e42bf6260e5d35, 0xbd80672093914b1eabd260aa9cb3686a,
+        0xdac0adbcf1f164fca119ea6a756e814c, 0x6bd2ad1aa229dfc63b91b220266dc097,
+        0x91b6cbe2062fc0b0fa97a1a9cc276ab6, 0x8c75a41bd9119eb2f7606602fca6eac1,
+        0x785a4a5c75ab1996fc9aea5b88ce7ed8, 0xcbd353aa0d57d87770f50f6810edbc3f,
+        0x5a028bfe1437cdd74ddabdd3a6795ee5, 0x34f5e611e991ad55d212666fe39fce95,
+        0xf589d93920460239cfb8a62c122dc338, 0xb2e8b57994afbe07b4e2f8dbda9f264f,
+        0x392b6c39933129df4a6f62ccd4a2d757, 0x40c83f1720b75f5e04116373239e0f,
+        0xac115664992ab5aa81d6ccbaa29925de, 0x2021ea85515e9664fc7d14eb8840a57f,
+        0x5c188bbcdb7701091a2aff94b7f585d3, 0x84d02115f3ffeea3fc16720b05e6ae45,
+        0x44390698b7129c139e9513abab3de2f8, 0x78ab5a6d00adc07d7b8b61e307ce1f4d,
+        0x506e15e40fa9dfd68b9d88a7599ec961, 0x6eaa84e2370dcb6934527169cdadb0c5,
+        0x4f7111fefd5197bdb7586f075de48c9a, 0x96f4e9df21882724b4300c4dc0d54f22,
+        0x210b2ae28103fcf12b0db8e43b148a77, 0x2273fdf4b3a44b4c9e7be3847b60fd2e,
+    ]
+}
+
+/// The transaction hash the unground signature signs.
+pub fn unground_msg() -> felt252 {
+    0x70c3412e7f7140039f8396f5e163d86c7d907792dd2c86ca44a041e94a94acf
+}
