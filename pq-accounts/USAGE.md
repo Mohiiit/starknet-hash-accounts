@@ -84,7 +84,9 @@ throwaway key by itself.
 
 `cli/dist/mcp.js` is a stdio MCP server exposing the same operations as the CLI:
 `list_schemes`, `account_status`, `declare`, `deploy_account`, `execute`, `sign_hash`,
-`mint`, and `quickstart`. Register it in any MCP client, e.g. Claude Code:
+`mint`, and `quickstart`. With a stateful default scheme (`PQ_SCHEME=ratchet-blake2s`)
+the server is locked: see [the ratchet account](#stateful-ratchet-account-ratchet-blake2s).
+Register it in any MCP client, e.g. Claude Code:
 
 ```bash
 claude mcp add pq-accounts \
@@ -128,10 +130,64 @@ The same variables configure the CLI (flags take precedence).
 | `falcon-512-poseidon` | `Falcon512PoseidonAccount` | 60 felts (hint layout) | native Poseidon |
 | `slh-dsa-blake2s-128s` | `SlhDsaBlake2s128sAccount` | 491 felts | SLH-DSA-128s with BLAKE2s (non-standard) |
 | `slh-dsa-sha2-128s` | `SlhDsaSha2128sAccount` | 491 felts | SLH-DSA-SHA2-128s (over the validation gas cap) |
+| `ratchet-blake2s` | `RatchetBlake2sAccount` | 38 felts (ratchet); 492 felts (backup or message) | stateful WOTS+C ratchet, BLAKE2s, n = 16 (non-standard); SLH-DSA-128s BLAKE2s backup |
 
 All Falcon accounts store a 29-felt packed public key. One key file serves every Falcon
 variant: the keypair is hash-to-point agnostic, and the signer selects the construction
 from the scheme key in each request.
+
+## Stateful ratchet account (`ratchet-blake2s`)
+
+`RatchetBlake2sAccount` spends one WOTS+C one-time key per validated transaction (invoke,
+declare and deploy-account alike) and names the next slot of 8 keys in each signature; the
+ratchet and its wallet rules are described in
+[`crates/hss/README.md`](../crates/hss/README.md). Its SLH-DSA-128s BLAKE2s backup key
+signs two things only: a transaction whose single call is the account's own
+`rotate_ratchet` (which moves the account to a higher epoch), and off-chain messages for
+`is_valid_signature`, as `[3, SLH-DSA signature]` over
+`poseidon('RATCHET_OFFCHAIN_MESSAGE_V1', chain_id, account, hash)`. A transaction hash is a
+Poseidon digest whose first input is the transaction type, so a message signature cannot
+pass as a transaction signature or the reverse.
+
+It needs the stateful signer [`signers/ratchet-python/ratchet_signer.py`](signers/ratchet-python/ratchet_signer.py),
+which keeps the per-slot key counter in a state file (one per account) and reads the slot
+from the chain on every request. It talks only to a loopback RPC unless
+`--allow-remote-rpc` is given.
+
+```bash
+SIGNER="--signer-command python3 --signer-arg signers/ratchet-python/ratchet_signer.py \
+  --signer-arg --state --signer-arg /path/to/ratchet-state.json \
+  --signer-arg --master-file --signer-arg /path/to/master.hex --signer-arg --label --signer-arg my-account"
+pq-accounts quickstart --scheme ratchet-blake2s $SIGNER
+pq-accounts execute --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT --to 0xTOKEN --entrypoint transfer --calldata 0xTO 1000 0
+pq-accounts ratchet-status --scheme ratchet-blake2s $SIGNER
+pq-accounts ratchet-rotate --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT
+pq-accounts sign-message --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT --hash 0xMESSAGE_HASH
+```
+
+`--demo-master LABEL` replaces `--master-file` with a key derived from a public label, for
+devnet demos only.
+
+What differs from the stateless schemes:
+
+- **Fee estimates are never signed.** A signed estimate would spend a one-time key, so the
+  signer refuses query-version transactions. `execute` and `deploy-account` estimate with
+  `SKIP_VALIDATE` (Starknet.js then sends no signature request) and add the validation
+  the estimate skipped. When the node cannot estimate (starknet-devnet under Sierra gas
+  tracking), they fall back to fixed resource bounds at twice the latest gas prices.
+- **No raw hash signing.** `sign-hash` and the MCP `sign_hash` tool refuse this scheme, and
+  the signer refuses the request itself. Off-chain messages use `sign-message`; the wallet
+  daemon's `wallet_signTypedData` uses it too.
+- **Locked MCP server.** With `PQ_SCHEME=ratchet-blake2s`, no tool takes a `scheme` or
+  `rpc` argument (the endpoint is `PQ_RPC`), `sign_hash` is not registered, `execute`
+  refuses calls to the account itself, and two tools are added: `ratchet_status` and
+  `ratchet_rotate`.
+- **Recovery is a rotation.** An empty or lost state file for a deployed account makes
+  the signer refuse ratchet signatures until `ratchet-rotate` has moved the account to a
+  higher epoch with the backup key. Each rotation's key includes 16 fresh random bytes
+  kept in the state file, so another device with the same seed cannot sign in the new
+  epoch. Rotate also when a slot is exhausted (8 signatures released at one slot and none
+  landed) or the ratchet is retired (a backup transaction whose rotation reverted).
 
 ## What transactions cost
 

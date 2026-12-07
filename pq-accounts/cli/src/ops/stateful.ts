@@ -1,15 +1,18 @@
 import type { Account, Call, RpcProvider } from "starknet";
 import type { Felt } from "../schemes/types.js";
 
-/** L2 gas added to a SKIP_VALIDATE estimate for a ratchet signature: the top of the ratchet's
- * validate gas band (crates/hss/README.md), its signature calldata and a margin. */
-export const RATCHET_VALIDATE_L2_GAS = 5_000_000n;
-/** L2 gas added for a backup-key (SLH-DSA-128s) signature on a rotation. */
-export const BACKUP_VALIDATE_L2_GAS = 60_000_000n;
+/** L2 gas added to a SKIP_VALIDATE estimate for a ratchet signature. It covers the top of
+ * the ratchet's validate gas band (crates/hss/README.md) and its signature calldata under
+ * the sequencer's Sierra gas meter, and the same validation under starknet-devnet's
+ * Cairo-steps meter, which charges more for it. It is a bound: v3 transactions pay for the
+ * gas they use. */
+export const RATCHET_VALIDATE_L2_GAS = 30_000_000n;
+/** L2 gas added for a backup-key (SLH-DSA-128s) signature on a rotation, under either meter. */
+export const BACKUP_VALIDATE_L2_GAS = 150_000_000n;
 /** L1 data gas added for the one storage write that validation makes. */
 export const VALIDATE_L1_DATA_GAS = 512n;
 /** Bounds used when the node cannot estimate (devnet under Sierra gas tracking). */
-export const FIXED_L2_GAS = 100_000_000n;
+export const FIXED_L2_GAS = 200_000_000n;
 export const FIXED_L1_DATA_GAS = 5_000n;
 
 type Bound = { max_amount: bigint; max_price_per_unit: bigint };
