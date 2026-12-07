@@ -76,6 +76,7 @@ dependencies = [
 name = "pqbench_slh_dsa"
 version = "0.1.0"
 dependencies = [
+ "corelib_imports",
  "pqbench_interface",
  "snforge_std",
 ]

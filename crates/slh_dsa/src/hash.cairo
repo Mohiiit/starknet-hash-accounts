@@ -20,6 +20,9 @@
 //! converted between the two orders inside the hot loops.
 
 use core::blake::{blake2s_compress, blake2s_finalize};
+use corelib_imports::bounded_int::{
+    AddHelper, BoundedInt, DivRemHelper, MulHelper, UnitInt, bounded_int_div_rem, upcast,
+};
 use starknet::SyscallResultTrait;
 
 /// A 16-byte hash value as four `u32` words in the backend's native word order.
@@ -51,15 +54,19 @@ pub struct Adrs {
 /// backend; all SLH-DSA logic is generic over it.
 pub trait TweakableHash<T> {
     /// Midstate after compressing the first block `PK.seed || 0^48`.
-    fn init(pk_seed: Hash) -> [u32; 8];
+    fn init(pk_seed: Hash) -> Box<[u32; 8]>;
     /// Native words for the layer / tree-address prefix of ADRSc (bytes 0..8).
     fn adrs_prefix(layer: u32, tree: u64) -> (u32, u32, u32);
     /// `F(PK.seed, ADRS, m)`.
-    fn f(ctx: [u32; 8], adrs: @Adrs, m: Hash) -> Hash;
+    fn f(ctx: Box<[u32; 8]>, adrs: @Adrs, m: Hash) -> Hash;
     /// `H(PK.seed, ADRS, left || right)`.
-    fn h(ctx: [u32; 8], adrs: @Adrs, left: Hash, right: Hash) -> Hash;
+    fn h(ctx: Box<[u32; 8]>, adrs: @Adrs, left: Hash, right: Hash) -> Hash;
     /// `T_l(PK.seed, ADRS, values[0] || ... || values[l-1])`.
-    fn t(ctx: [u32; 8], adrs: @Adrs, values: Span<Hash>) -> Hash;
+    fn t(ctx: Box<[u32; 8]>, adrs: @Adrs, values: Span<Hash>) -> Hash;
+    /// WOTS+ chain (FIPS 205 Algorithm 5) from hash address `start` up to w - 1 = 15:
+    /// applies `F` with hash addresses `start, ..., 14`. `adrs` carries the layer, tree,
+    /// key pair and chain address; its hash address is ignored.
+    fn chain(ctx: Box<[u32; 8]>, adrs: @Adrs, v: Hash, start: u32) -> Hash;
     /// The plain 32-byte hash of an arbitrary byte string (used by `H_msg` / MGF1).
     fn hash_bytes(data: Span<u8>) -> [u32; 8];
     /// Appends the bytes encoded by native words `words` to `out`.
@@ -102,6 +109,72 @@ fn sha256_compress(state: [u32; 8], block: [u32; 16]) -> [u32; 8] {
     sha256_state_handle_digest(handle).unbox()
 }
 
+/// One SHA-256 compression of `block` on top of an already boxed `state`.
+#[inline(always)]
+fn sha256_compress_boxed(state: Box<[u32; 8]>, block: [u32; 16]) -> [u32; 8] {
+    let handle = sha256_state_handle_init(state);
+    let handle = sha256_process_block_syscall(handle, BoxTrait::new(block)).unwrap_syscall();
+    sha256_state_handle_digest(handle).unbox()
+}
+
+/// One WOTS+ chain step for SHA-256: `F` with hash address `addr` (below 2^16), given the
+/// precomputed big-endian ADRSc words 0..4.
+#[inline(always)]
+fn sha_chain_step(
+    ctx: Box<[u32; 8]>, w0: u32, w1: u32, w2: u32, w3: u32, w4: u32, addr: u32, m: Hash,
+) -> Hash {
+    let [a, b, c, d] = m;
+    let (ah, al) = split16(a);
+    let (bh, bl) = split16(b);
+    let (ch, cl) = split16(c);
+    let (dh, dl) = split16(d);
+    let out = sha256_compress_boxed(
+        ctx,
+        [
+            w0, w1, w2, w3, w4, addr * POW16 + ah, al * POW16 + bh, bl * POW16 + ch,
+            cl * POW16 + dh, dl * POW16 + 0x8000, 0, 0, 0, 0, 0, 816,
+        ],
+    );
+    let [o0, o1, o2, o3, _, _, _, _] = out;
+    [o0, o1, o2, o3]
+}
+
+type B16 = BoundedInt<0, 0xffff>;
+type Shl16 = BoundedInt<0, 0xffff0000>;
+type U32B = BoundedInt<0, 0xffffffff>;
+type Pow16 = UnitInt<0x10000>;
+const POW16_NZ: NonZero<Pow16> = 0x10000;
+const POW16_U: Pow16 = 0x10000;
+
+impl DivRemU32ByPow16 of DivRemHelper<u32, Pow16> {
+    type DivT = B16;
+    type RemT = B16;
+}
+impl MulB16ByPow16 of MulHelper<B16, Pow16> {
+    type Result = Shl16;
+}
+impl AddShl16B16 of AddHelper<Shl16, B16> {
+    type Result = U32B;
+}
+extern fn bounded_int_add<Lhs, Rhs, impl H: AddHelper<Lhs, Rhs>>(
+    lhs: Lhs, rhs: Rhs,
+) -> H::Result nopanic;
+extern fn bounded_int_mul<Lhs, Rhs, impl H: MulHelper<Lhs, Rhs>>(
+    lhs: Lhs, rhs: Rhs,
+) -> H::Result nopanic;
+
+/// Splits a word into bounded high and low 16-bit halves (one range-checked division).
+#[inline(always)]
+fn split16b(w: u32) -> (B16, B16) {
+    bounded_int_div_rem(w, POW16_NZ)
+}
+
+/// `hi * 2^16 + lo` without overflow checks (the bounds prove it fits a `u32`).
+#[inline(always)]
+fn join16(hi: B16, lo: B16) -> u32 {
+    upcast(bounded_int_add(bounded_int_mul(hi, POW16_U), lo))
+}
+
 /// Splits a word into its high and low 16-bit halves.
 #[inline(always)]
 fn split16(w: u32) -> (u32, u32) {
@@ -138,9 +211,11 @@ fn sha_push_shifted(ref words: Array<u32>, mut cur: u32, mut values: Span<Hash>)
 }
 
 pub impl Sha2Hash of TweakableHash<Sha2Backend> {
-    fn init(pk_seed: Hash) -> [u32; 8] {
+    fn init(pk_seed: Hash) -> Box<[u32; 8]> {
         let [s0, s1, s2, s3] = pk_seed;
-        sha256_compress(SHA256_IV, [s0, s1, s2, s3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        BoxTrait::new(
+            sha256_compress(SHA256_IV, [s0, s1, s2, s3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        )
     }
 
     fn adrs_prefix(layer: u32, tree: u64) -> (u32, u32, u32) {
@@ -153,7 +228,7 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         (layer * POW24 + thi_top, thi_low8 * POW24 + tlo_top, tlo_low8 * POW24)
     }
 
-    fn f(ctx: [u32; 8], adrs: @Adrs, m: Hash) -> Hash {
+    fn f(ctx: Box<[u32; 8]>, adrs: @Adrs, m: Hash) -> Hash {
         let (w0, w1, w2, w3, w4, w5hi) = sha_adrs_words(adrs);
         let [a, b, c, d] = m;
         let (ah, al) = split16(a);
@@ -161,7 +236,7 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         let (ch, cl) = split16(c);
         let (dh, dl) = split16(d);
         // 38 message bytes after the seed block; 0x80 pad at byte 38; bit length 816.
-        let out = sha256_compress(
+        let out = sha256_compress_boxed(
             ctx,
             [
                 w0, w1, w2, w3, w4, w5hi + ah, al * POW16 + bh, bl * POW16 + ch, cl * POW16 + dh,
@@ -172,7 +247,7 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         [o0, o1, o2, o3]
     }
 
-    fn h(ctx: [u32; 8], adrs: @Adrs, left: Hash, right: Hash) -> Hash {
+    fn h(ctx: Box<[u32; 8]>, adrs: @Adrs, left: Hash, right: Hash) -> Hash {
         let (w0, w1, w2, w3, w4, w5hi) = sha_adrs_words(adrs);
         let [a, b, c, d] = left;
         let [e, f, g, h] = right;
@@ -185,7 +260,7 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         let (gh, gl) = split16(g);
         let (hh, hl) = split16(h);
         // 54 message bytes after the seed block; 0x80 pad at byte 54; bit length 944.
-        let out = sha256_compress(
+        let out = sha256_compress_boxed(
             ctx,
             [
                 w0, w1, w2, w3, w4, w5hi + ah, al * POW16 + bh, bl * POW16 + ch, cl * POW16 + dh,
@@ -197,7 +272,7 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         [o0, o1, o2, o3]
     }
 
-    fn t(ctx: [u32; 8], adrs: @Adrs, values: Span<Hash>) -> Hash {
+    fn t(ctx: Box<[u32; 8]>, adrs: @Adrs, values: Span<Hash>) -> Hash {
         let (w0, w1, w2, w3, w4, w5hi) = sha_adrs_words(adrs);
         let mut words = array![w0, w1, w2, w3, w4];
         let last = sha_push_shifted(ref words, w5hi, values);
@@ -208,13 +283,24 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         }
         words.append(0);
         words.append((64 + 22 + 16 * values.len()) * 8);
-        let mut state = ctx;
+        let mut state = ctx.unbox();
         let mut s = words.span();
         while let Some(block) = s.multi_pop_front::<16>() {
             state = sha256_compress(state, (*block).unbox());
         }
         let [o0, o1, o2, o3, _, _, _, _] = state;
         [o0, o1, o2, o3]
+    }
+
+    fn chain(ctx: Box<[u32; 8]>, adrs: @Adrs, v: Hash, start: u32) -> Hash {
+        let (w0, w1, w2, w3, w4, _) = sha_adrs_words(adrs);
+        let mut v = v;
+        let mut a = start;
+        while a != 15 {
+            v = sha_chain_step(ctx, w0, w1, w2, w3, w4, a, v);
+            a += 1;
+        }
+        v
     }
 
     fn hash_bytes(data: Span<u8>) -> [u32; 8] {
@@ -272,7 +358,35 @@ fn swap16(v: u32) -> u32 {
 #[inline(always)]
 fn blake_adrs_words(a: @Adrs) -> (u32, u32, u32, u32, u32, u32) {
     let w2 = *a.p2 + *a.typ * POW8;
-    (*a.p0, *a.p1, w2, swap16(*a.keypair), swap16(*a.w2), swap16(*a.w3))
+    // Chain address and tree height are below 256: their little-endian half-word is v << 8.
+    (*a.p0, *a.p1, w2, swap16(*a.keypair), *a.w2 * POW8, swap16(*a.w3))
+}
+
+/// One WOTS+ chain step for BLAKE2s: `F` with hash address `addr` (below 256), given the
+/// precomputed little-endian ADRSc words 0..4.
+#[inline(always)]
+fn blake_chain_step(
+    ctx: Box<[u32; 8]>, w0: u32, w1: u32, w2: u32, w3: u32, w4: u32, addr: u32, m: Hash,
+) -> Hash {
+    let [a, b, c, d] = m;
+    let (ah, al) = split16b(a);
+    let (bh, bl) = split16b(b);
+    let (ch, cl) = split16b(c);
+    let (dh, dl) = split16b(d);
+    let out = blake2s_finalize(
+        ctx,
+        64 + 38,
+        BoxTrait::new(
+            [
+                w0, w1, w2, w3, w4,
+                upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + addr * POW8, join16(bl, ah),
+                join16(cl, bh), join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
+            ],
+        ),
+    )
+        .unbox();
+    let [o0, o1, o2, o3, _, _, _, _] = out;
+    [o0, o1, o2, o3]
 }
 
 /// Appends `values` to `words` at a 2-byte offset (little-endian words): `cur` holds the
@@ -280,15 +394,15 @@ fn blake_adrs_words(a: @Adrs) -> (u32, u32, u32, u32, u32, u32) {
 fn blake_push_shifted(ref words: Array<u32>, mut cur: u32, mut values: Span<Hash>) -> u32 {
     while let Some(v) = values.pop_front() {
         let [a, b, c, d] = *v;
-        let (ah, al) = split16(a);
-        let (bh, bl) = split16(b);
-        let (ch, cl) = split16(c);
-        let (dh, dl) = split16(d);
-        words.append(cur + al * POW16);
-        words.append(ah + bl * POW16);
-        words.append(bh + cl * POW16);
-        words.append(ch + dl * POW16);
-        cur = dh;
+        let (ah, al) = split16b(a);
+        let (bh, bl) = split16b(b);
+        let (ch, cl) = split16b(c);
+        let (dh, dl) = split16b(d);
+        words.append(cur + upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)));
+        words.append(join16(bl, ah));
+        words.append(join16(cl, bh));
+        words.append(join16(dl, ch));
+        cur = upcast(dh);
     }
     cur
 }
@@ -319,14 +433,13 @@ fn blake_absorb(
 }
 
 pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
-    fn init(pk_seed: Hash) -> [u32; 8] {
+    fn init(pk_seed: Hash) -> Box<[u32; 8]> {
         let [s0, s1, s2, s3] = pk_seed;
         blake2s_compress(
             BoxTrait::new(BLAKE2S_256_INIT),
             64,
             BoxTrait::new([s0, s1, s2, s3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         )
-            .unbox()
     }
 
     fn adrs_prefix(layer: u32, tree: u64) -> (u32, u32, u32) {
@@ -344,20 +457,20 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         (layer + t0 * POW8 + t1 * POW16 + t2 * POW24, t3 + t4 * POW8 + t5 * POW16 + t6 * POW24, t7)
     }
 
-    fn f(ctx: [u32; 8], adrs: @Adrs, m: Hash) -> Hash {
+    fn f(ctx: Box<[u32; 8]>, adrs: @Adrs, m: Hash) -> Hash {
         let (w0, w1, w2, w3, w4, w5lo) = blake_adrs_words(adrs);
         let [a, b, c, d] = m;
-        let (ah, al) = split16(a);
-        let (bh, bl) = split16(b);
-        let (ch, cl) = split16(c);
-        let (dh, dl) = split16(d);
+        let (ah, al) = split16b(a);
+        let (bh, bl) = split16b(b);
+        let (ch, cl) = split16b(c);
+        let (dh, dl) = split16b(d);
         let out = blake2s_finalize(
-            BoxTrait::new(ctx),
+            ctx,
             64 + 38,
             BoxTrait::new(
                 [
-                    w0, w1, w2, w3, w4, w5lo + al * POW16, ah + bl * POW16, bh + cl * POW16,
-                    ch + dl * POW16, dh, 0, 0, 0, 0, 0, 0,
+                    w0, w1, w2, w3, w4, upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + w5lo,
+                    join16(bl, ah), join16(cl, bh), join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
                 ],
             ),
         )
@@ -366,26 +479,26 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         [o0, o1, o2, o3]
     }
 
-    fn h(ctx: [u32; 8], adrs: @Adrs, left: Hash, right: Hash) -> Hash {
+    fn h(ctx: Box<[u32; 8]>, adrs: @Adrs, left: Hash, right: Hash) -> Hash {
         let (w0, w1, w2, w3, w4, w5lo) = blake_adrs_words(adrs);
         let [a, b, c, d] = left;
         let [e, f, g, h] = right;
-        let (ah, al) = split16(a);
-        let (bh, bl) = split16(b);
-        let (ch, cl) = split16(c);
-        let (dh, dl) = split16(d);
-        let (eh, el) = split16(e);
-        let (fh, fl) = split16(f);
-        let (gh, gl) = split16(g);
-        let (hh, hl) = split16(h);
+        let (ah, al) = split16b(a);
+        let (bh, bl) = split16b(b);
+        let (ch, cl) = split16b(c);
+        let (dh, dl) = split16b(d);
+        let (eh, el) = split16b(e);
+        let (fh, fl) = split16b(f);
+        let (gh, gl) = split16b(g);
+        let (hh, hl) = split16b(h);
         let out = blake2s_finalize(
-            BoxTrait::new(ctx),
+            ctx,
             64 + 54,
             BoxTrait::new(
                 [
-                    w0, w1, w2, w3, w4, w5lo + al * POW16, ah + bl * POW16, bh + cl * POW16,
-                    ch + dl * POW16, dh + el * POW16, eh + fl * POW16, fh + gl * POW16,
-                    gh + hl * POW16, hh, 0, 0,
+                    w0, w1, w2, w3, w4, upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + w5lo,
+                    join16(bl, ah), join16(cl, bh), join16(dl, ch), join16(el, dh), join16(fl, eh),
+                    join16(gl, fh), join16(hl, gh), upcast(hh), 0, 0,
                 ],
             ),
         )
@@ -394,14 +507,25 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         [o0, o1, o2, o3]
     }
 
-    fn t(ctx: [u32; 8], adrs: @Adrs, values: Span<Hash>) -> Hash {
+    fn t(ctx: Box<[u32; 8]>, adrs: @Adrs, values: Span<Hash>) -> Hash {
         let (w0, w1, w2, w3, w4, w5lo) = blake_adrs_words(adrs);
         let mut words = array![w0, w1, w2, w3, w4];
         let last = blake_push_shifted(ref words, w5lo, values);
         words.append(last);
-        let out = blake_absorb(ctx, 64, words.span(), 22 + 16 * values.len());
+        let out = blake_absorb(ctx.unbox(), 64, words.span(), 22 + 16 * values.len());
         let [o0, o1, o2, o3, _, _, _, _] = out;
         [o0, o1, o2, o3]
+    }
+
+    fn chain(ctx: Box<[u32; 8]>, adrs: @Adrs, v: Hash, start: u32) -> Hash {
+        let (w0, w1, w2, w3, w4, _) = blake_adrs_words(adrs);
+        let mut v = v;
+        let mut a = start;
+        while a != 15 {
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a, v);
+            a += 1;
+        }
+        v
     }
 
     fn hash_bytes(data: Span<u8>) -> [u32; 8] {

@@ -258,3 +258,15 @@ fn test_backends_do_not_cross_verify() {
         ),
     );
 }
+
+/// A second BLAKE2s signature with more WOTS+ chain steps (same key): measures how verify
+/// cost scales with the signature-dependent chain work.
+#[test]
+fn slope_verify_slh_dsa_blake2s_128s_hi() {
+    let pk = blake::public_key();
+    let sig = pqbench_slh_dsa::fixtures::blake_hi::signature();
+    let valid = SlhDsaBlake2s128sVerifier::verify(
+        pqbench_slh_dsa::fixtures::blake_hi::msg(), pk.span(), sig.span(),
+    );
+    assert!(valid);
+}

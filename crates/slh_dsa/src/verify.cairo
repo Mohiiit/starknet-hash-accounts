@@ -11,6 +11,8 @@
 //! at or above 2^128 is rejected. The public key is `[PK.seed, PK.root]` (2 felts) and the
 //! signature is the 491 values in FIPS 205 order: `R || SIG_FORS || SIG_HT`.
 
+use corelib_imports::bounded_int::{BoundedInt, DivRemHelper, UnitInt, bounded_int_div_rem, upcast};
+use corelib_imports::integer::{U128sFromFelt252Result, u128s_from_felt252};
 use crate::hash::{Adrs, Hash, TweakableHash};
 
 /// Number of n-byte values in a signature (1 + k(1 + a) + d(len + h')).
@@ -23,7 +25,6 @@ const HP: u32 = 9;
 const A: u32 = 12;
 const K: u32 = 14;
 const LEN: u32 = 35;
-const W_MAX: u32 = 15;
 
 // FIPS 205 address types.
 const WOTS_HASH: u32 = 0;
@@ -32,19 +33,36 @@ const TREE: u32 = 2;
 const FORS_TREE: u32 = 3;
 const FORS_ROOTS: u32 = 4;
 
-const TWO_POW_32: NonZero<u128> = 0x100000000;
+type W32 = BoundedInt<0, 0xffffffff>;
+type Q96 = BoundedInt<0, 0xffffffffffffffffffffffff>;
+type Q64 = BoundedInt<0, 0xffffffffffffffff>;
+type Pow32 = UnitInt<0x100000000>;
+const POW32_NZ: NonZero<Pow32> = 0x100000000;
+
+impl DivRemU128ByPow32 of DivRemHelper<u128, Pow32> {
+    type DivT = Q96;
+    type RemT = W32;
+}
+impl DivRemQ96ByPow32 of DivRemHelper<Q96, Pow32> {
+    type DivT = Q64;
+    type RemT = W32;
+}
+impl DivRemQ64ByPow32 of DivRemHelper<Q64, Pow32> {
+    type DivT = W32;
+    type RemT = W32;
+}
 
 /// Decodes one felt into a native-order [`Hash`]; `None` if the felt is not below 2^128.
 #[inline(always)]
 fn decode(f: felt252) -> Option<Hash> {
-    let v: u256 = f.into();
-    if v.high != 0 {
-        return None;
-    }
-    let (q, w3) = DivRem::div_rem(v.low, TWO_POW_32);
-    let (q, w2) = DivRem::div_rem(q, TWO_POW_32);
-    let (w0, w1) = DivRem::div_rem(q, TWO_POW_32);
-    Some([w0.try_into()?, w1.try_into()?, w2.try_into()?, w3.try_into()?])
+    let v = match u128s_from_felt252(f) {
+        U128sFromFelt252Result::Narrow(v) => v,
+        U128sFromFelt252Result::Wide(_) => { return None; },
+    };
+    let (q, w3) = bounded_int_div_rem(v, POW32_NZ);
+    let (q, w2) = bounded_int_div_rem(q, POW32_NZ);
+    let (w0, w1) = bounded_int_div_rem(q, POW32_NZ);
+    Some([upcast(w0), upcast(w1), upcast(w2), upcast(w3)])
 }
 
 #[inline(always)]
@@ -158,15 +176,9 @@ fn verify_inner<T, +TweakableHash<T>>(
         let mut tmp: Array<Hash> = array![];
         let mut chain: u32 = 0;
         for digit in digits {
-            let mut v = next(ref sig)?;
+            let v = next(ref sig)?;
             adrs.w2 = chain;
-            let mut j = digit;
-            while j != W_MAX {
-                adrs.w3 = j;
-                v = TweakableHash::<T>::f(ctx, @adrs, v);
-                j += 1;
-            }
-            tmp.append(v);
+            tmp.append(TweakableHash::<T>::chain(ctx, @adrs, v, digit));
             chain += 1;
         }
         let pk_adrs = Adrs { p0, p1, p2, typ: WOTS_PK, keypair: leaf, w2: 0, w3: 0 };
