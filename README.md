@@ -4,6 +4,8 @@ This is a research fork of OpenZeppelin's [cairo-pq-verifiers](https://github.co
 
 ## Headline
 
+If you are reviewing this, start with [PROTOCOL.md](PROTOCOL.md). It covers both accounts in about 20 minutes: the exact bytes, every check in order, why no key signs twice, and the claim, code and test map.
+
 - **Ratchet account: 3.63M L2 gas to validate.** It is a stateful hash-based account (BLAKE2s, WOTS+C) with a 38-felt signature. That is 3.8 times less than the cheapest Falcon-512 account in this repo, and 6.6 times less than the [falcon.provably.fast](https://falcon.provably.fast) contest record for Falcon-512 with standard SHAKE (24,045,594, verify only).
 - **Fully standard account: at most 22.26M.** The [ground ratchet](#the-ground-ratchet-fully-standard) uses only NIST SP 800-208 LMS parameter sets (SHAKE256/192), and its signatures are plain RFC 8554 signatures that the independent pyhsslms library verifies. Every signature the account accepts validates for at most 22,255,486 L2 gas, 7.4% below that contest record.
 - **A deployable wallet.** [`pq-accounts`](pq-accounts) has the ratchet as a SNIP-6 account (`ratchet-blake2s`), with a stateful signer, the SLH-DSA backup key for restores, and an MCP server locked to it. On a local devnet an AI agent with only those tools deployed it, paid, rotated with the backup key and paid again.
