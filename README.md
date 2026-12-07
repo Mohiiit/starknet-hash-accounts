@@ -1,42 +1,49 @@
-# Hash-based accounts for Starknet (research fork)
+# Hash-based signature accounts for Starknet (research fork)
 
 This is a research fork of OpenZeppelin's [cairo-pq-verifiers](https://github.com/OpenZeppelin/cairo-pq-verifiers). It adds hash-based signature verifiers and accounts and measures them with the same paired harness that the upstream repo uses for Falcon-512. It is experimental and unaudited, and it is not a StarkWare or OpenZeppelin product. It was built through autoresearch with AI agents and checked by separate agent reviews. No cryptographer has reviewed it yet.
 
 ## Results
 
-All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py`. The validation cap is 100,000,000 L2 gas.
+All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py`. The validation cap is 100,000,000 L2 gas. Felts are what the account receives on chain; bytes are each scheme's own wire encoding.
 
-| Account | Validate L2 gas | Signature | Public key | Basis |
-|---|--:|--:|--:|---|
-| **Ratchet** (one WOTS+C key per transaction, next slot root held by the account) | **3,621,822** | 38 felts, 604 B | 2 felts | RFC 8554 / SP 800-208 layout, with BLAKE2s, n=16 and WOTS+C |
-| HSS with the verified bottom key cached in the account | 3,594,232, plus 7,232,580 for the switch every 64 transactions | 41 felts, 636 B | 2 felts | same |
-| Falcon-512, Poseidon hash-to-point (upstream) | 13,615,909 | 60 felts | 29 felts | FIPS 206 draft, hash-to-point swapped |
-| Falcon-512, BLAKE2s hint (upstream) | 14,380,100 | 60 felts | 29 felts | FIPS 206 draft, hash-to-point swapped |
-| Falcon-512, SHAKE-256 (upstream) | 51,733,728 | 60 felts | 29 felts | FIPS 206 draft |
-| SLH-DSA-128s, BLAKE2s | 31,827,204 | 491 felts, 7,856 B | 2 felts | FIPS 205 structure, hash swapped |
-| SLH-DSA-128f, BLAKE2s | 85,844,848 | 1,068 felts, 17,088 B | 2 felts | FIPS 205 structure, hash swapped |
-| SLH-DSA 128-24, BLAKE2s | 7,668,428 | 241 felts, 3,856 B | 2 felts | SP 800-230 draft parameters, hash swapped, at most 2^24 signatures per key |
-| SLH-DSA 128-24, Poseidon | 2,551,550 | 241 felts | 2 felts | SP 800-230 draft parameters, felt-native Poseidon, at most 2^24 signatures per key |
-| SLH-DSA-SHA2-128s (FIPS 205 as published) | 1,894,066,225 | 491 felts | 2 felts | FIPS 205 |
+| Account | Validate L2 gas | Signature felts | Signature bytes | Public key | Basis |
+|---|--:|--:|--:|--:|---|
+| **Ratchet** (one WOTS+C key per transaction, next slot root held by the account) | **3,627,282** measured; 3,578,142 to 3,665,502 across signatures | 38 | 604 B | 2 felts | RFC 8554 / SP 800-208 layout, with BLAKE2s, n=16 and WOTS+C |
+| HSS with the verified bottom key cached in the account | 3,594,232, plus 7,232,580 for the switch every 64 transactions | 41 | 636 B | 2 felts | same |
+| Falcon-512, Poseidon hash-to-point (upstream) | 13,615,909 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
+| Falcon-512, BLAKE2s hint (upstream) | 14,380,100 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
+| Falcon-512, BLAKE2s direct (upstream) | 24,525,310 | 31 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
+| Falcon-512, SHAKE-256 (upstream) | 51,733,728 | 60 | 666 B | 29 felts | FIPS 206 draft |
+| SLH-DSA-128s, BLAKE2s | 31,827,204 | 491 | 7,856 B | 2 felts | FIPS 205 structure, hash swapped |
+| SLH-DSA-128f, BLAKE2s | 85,844,848 | 1,068 | 17,088 B | 2 felts | FIPS 205 structure, hash swapped |
+| SLH-DSA 128-24, BLAKE2s | 7,668,428 | 241 | 3,856 B | 2 felts | SP 800-230 draft parameters, hash swapped, at most 2^24 signatures per key |
+| SLH-DSA 128-24, Poseidon | 2,551,550 | 241 | | 2 felts | SP 800-230 draft parameters, felt-native Poseidon, at most 2^24 signatures per key |
+| SLH-DSA-SHA2-128s (FIPS 205 as published) | 1,894,066,225 | 491 | 7,856 B | 2 felts | FIPS 205 |
 
 The standard SHA-2 SLH-DSA cannot fit under the cap. Almost all of its cost is the price of Starknet's `sha256_process_block` syscall.
 
+How to read the ratchet and HSS rows:
+- **They include a storage write.** The ratchet and HSS figures include the one storage write their `validate` makes (the ratchet's next root and slot, or HSS's leaf index). The Falcon and SLH-DSA accounts write nothing in `validate`. Each such write is also one more storage diff per transaction, which is paid in L1 data gas and is not in these figures.
+- **The ratchet's cost depends on the signature.** It varies only with how many of the 32 chains the verifier completes with an odd number of steps. The measured fixture has 14. The band runs from 3,578,142 L2 gas (32 odd chains) to 3,665,502 (none). The band edges are derived from the measured cost of 2,730 L2 gas per odd chain; they are not measured signatures. At the top of the band, the ratchet uses 3.7 times less validate gas than the cheapest Falcon-512 account.
+- **Felts and bytes differ.** On chain the ratchet signature is 38 felts, against 60 for Falcon-512 with a hint and 31 for Falcon-512 BLAKE2s direct, which sends no hint. The byte column compares wire encodings: the RFC 8554 encoding with typecodes plus the 16-byte next root for the ratchet, and the 666-byte Falcon-512 signature.
+
 ## The ratchet account
 
-- **Keys.** Each transaction is signed with one WOTS+C one-time key: BLAKE2s truncated to 16 bytes, 32 four-bit chains, and a signer-ground counter that fixes the digit sum at 292.
-- **Slots.** Keys come in slots of 8. Slot n serves the account's n-th transaction, and its 8 keys let the signer re-sign the same nonce (a fee bump, for example) without reusing a key.
+- **Keys.** Each transaction is signed with one WOTS+C one-time key: BLAKE2s truncated to 16 bytes, 32 four-bit chains, and a randomizer that the signer derives from its secret seed and grinds until the digit sum is 292.
+- **Slots.** Keys come in slots of 8. The account stores the current slot and its root, and each accepted signature moves to the next slot. The 8 keys of a slot let the signer re-sign the same transaction (a fee bump, for example) without reusing a key. The signing device reads the current slot from the account and counts used keys per slot, not per nonce.
 - **What is signed.** The signature covers the transaction hash together with the root of the next slot.
-- **What the account checks.** `__validate__` checks the signature against the stored slot root and then stores the next root. A key from an earlier slot is never accepted again.
-- **Backup key.** A stateless SLH-DSA-128s BLAKE2s key (31,868,074 L2 gas to validate) can sign only a transaction whose single call is the account's rotate function. It is meant for restoring from a seed: a restored device has lost its state, so it rotates to a fresh ratchet. Blockstream's SHRINCS uses the same split between a stateful daily key and a stateless fallback.
-- **Revert behaviour.** On a local devnet, a storage write in `__validate__` was confirmed to persist when `__execute__` reverts.
+- **What the account checks.** `__validate__` checks the signature against the stored slot root and then stores the next root and slot. A key from an earlier slot is never accepted again. One identifier signs at most 2^28 − 1 transactions.
+- **Epochs.** The top 32 bits of the identifier are an epoch, and a rotation must name a strictly higher one, so a key of an earlier epoch is never accepted again. The device derives each epoch's keys from its seed, the chain id, the account address and the epoch.
+- **Backup key.** A stateless SLH-DSA-128s BLAKE2s key (31,914,244 L2 gas to validate) can sign only a transaction whose single call is the account's `rotate_ratchet`. Its `__validate__` retires the ratchet, and `rotate_ratchet` accepts only a retired ratchet, so the one-time keys cannot rotate the account. The backup is meant for restoring from a seed: a restored device has lost its state, so it rotates to the next epoch. Blockstream's SHRINCS uses the same split between a stateful daily key and a stateless fallback.
+- **Revert behaviour.** On a local devnet, a storage write in `__validate__` was confirmed to persist when `__execute__` reverts. So a transaction that uses a nonce always moves the ratchet: to the next slot, or to the retired state for a backup transaction.
 
-Details and the one-time-key safety argument are in [crates/hss/README.md](crates/hss/README.md).
+The state rules for a signing device and the one-time-key security argument, with its assumptions and limits, are in [crates/hss/README.md](crates/hss/README.md).
 
 ## Tests and reference code
 
 - **LMS/HSS reference.** `scripts/hss_ref.py` reproduces the RFC 8554 Appendix F test vectors byte for byte with SHA-256, and then swaps in BLAKE2s.
 - **SLH-DSA reference.** The code in [reference/slh_dsa/](reference/slh_dsa/) passes the NIST ACVP SLH-DSA vectors for SHA2-128s and SHA2-128f, and the SP 800-230 SHA2-128-24 sigVer vectors. Run `fetch_acvp.sh` first; it downloads the two large vector files, which are not committed.
-- **Cairo tests.** They cover genuine signatures and the rejection of changed signature fields, wrong messages, wrong keys, reused or out-of-slot keys, the WOTS+C digit-sum check, and misuse of the backup key. Run them with `make test`, and the benchmarks with `python3 scripts/run_bench.py`.
+- **Cairo tests.** They cover genuine signatures and the rejection of changed signature fields, wrong messages, wrong keys, reused or out-of-slot keys, the WOTS+C digit-sum check, misuse of the backup key (other calls, other targets, extra calls), rotation by the one-time keys, rotation to an old epoch or to values of 2^128 or more, and keys of an earlier epoch after a rotation. Run them with `make test`, and the benchmarks with `python3 scripts/run_bench.py`.
 
 ## Not yet done
 
@@ -45,7 +52,7 @@ Details and the one-time-key safety argument are in [crates/hss/README.md](crate
 - **Device signing.** There is no hardware-wallet app, and no device signing times have been measured.
 - **Scope.** This work covers the signature check an account runs.
 
-Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554 and NIST SP 800-208 for LMS/HSS, Hülsing, Kudinov, Ronen and Yogev for SPHINCS+C/WOTS+C, Blockstream's SHRINCS for the stateful-plus-fallback design, and nconsigny's SPHINCS- for an external SHA2-128-24 test vector.
+Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554 and NIST SP 800-208 for LMS/HSS, Kudinov, Hülsing, Ronen and Yogev for SPHINCS+C/WOTS+C, Blockstream's SHRINCS for the stateful-plus-fallback design, and nconsigny's SPHINCS- for an external SHA2-128-24 test vector.
 
 ---
 
@@ -103,25 +110,25 @@ Current efficiency of every measured entry, per crate (the values pinned in
 | [`bench_targets`](crates/bench_targets) | Falcon-512 Poseidon account, inside `__validate__` | 13,615,909 | 111,950 | 13.6% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 account, inside `__validate__` | 51,733,728 | 327,157 | 51.7% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 direct account, inside `__validate__` | 61,878,938 | 427,598 | 61.9% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, normal, inside `validate` | 3,253,630 | 26,162 | 3.3% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal (second fixture), inside `validate` | 3,309,378 | 26,560 | 3.3% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal, inside `validate` | 3,309,378 | 26,560 | 3.3% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal (second fixture), inside `validate` | 3,582,422 | 26,406 | 3.6% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal, inside `validate` | 3,593,342 | 26,506 | 3.6% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, slot 1, inside `validate` | 3,615,392 | 26,599 | 3.6% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account (WOTS+C, BLAKE2s), slot 0, inside `validate` | 3,620,852 | 26,649 | 3.6% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, normal, inside `validate` | 3,856,216 | 30,371 | 3.9% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, normal, inside `validate` | 3,962,984 | 29,272 | 4.0% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal, inside `validate` | 4,328,892 | 31,557 | 4.3% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal (second fixture), inside `validate` | 4,689,672 | 33,917 | 4.7% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, subtree switch, inside `validate` | 6,423,990 | 51,514 | 6.4% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, subtree switch, inside `validate` | 6,546,406 | 52,410 | 6.5% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, subtree switch, inside `validate` | 7,231,290 | 53,148 | 7.2% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, subtree switch, inside `validate` | 7,667,466 | 60,094 | 7.7% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, subtree switch, inside `validate` | 7,815,398 | 57,484 | 7.8% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, subtree switch, inside `validate` | 9,279,694 | 66,874 | 9.3% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS account, backup-key rotation, inside `validate` | 40,358,406 | 293,764 | 40.4% |
-| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, backup-key rotation, inside `validate` | 40,359,536 | 293,774 | 40.4% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, normal, inside `validate` | 3,254,520 | 26,171 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal (second fixture), inside `validate` | 3,310,268 | 26,569 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal, inside `validate` | 3,310,268 | 26,569 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal (second fixture), inside `validate` | 3,583,312 | 26,415 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal, inside `validate` | 3,594,232 | 26,515 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account (WOTS+C, BLAKE2s), slot 0, inside `validate` | 3,627,282 | 26,709 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, slot 1, inside `validate` | 3,632,742 | 26,759 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, normal, inside `validate` | 3,857,106 | 30,380 | 3.9% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, normal, inside `validate` | 3,963,874 | 29,281 | 4.0% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal, inside `validate` | 4,329,782 | 31,566 | 4.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal (second fixture), inside `validate` | 4,690,562 | 33,926 | 4.7% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, subtree switch, inside `validate` | 6,425,280 | 51,527 | 6.4% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, subtree switch, inside `validate` | 6,547,696 | 52,423 | 6.5% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, subtree switch, inside `validate` | 7,232,580 | 53,161 | 7.2% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, subtree switch, inside `validate` | 7,668,756 | 60,107 | 7.7% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, subtree switch, inside `validate` | 7,816,688 | 57,497 | 7.8% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, subtree switch, inside `validate` | 9,280,984 | 66,887 | 9.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS account, backup-key rotation, inside `validate` | 31,866,244 | 209,199 | 31.9% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, backup-key rotation, inside `validate` | 31,914,244 | 209,677 | 31.9% |
 | [`ntt`](crates/ntt) | forward 512-point transform | 8,895,740 | 81,826 | 8.9% |
 | [`ntt`](crates/ntt) | forward transform, unreduced output | 7,832,270 | 73,587 | 7.8% |
 | [`ntt`](crates/ntt) | generated Falcon-512 transform, felt input | 2,137,010 | 15,635 | 2.1% |

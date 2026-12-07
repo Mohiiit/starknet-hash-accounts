@@ -40,22 +40,22 @@ step cap.
 | `Falcon512PoseidonAccount` (Poseidon) | inside `__validate__` | 13,615,909 | 111,950 |
 | `Falcon512ShakeAccount` (SHAKE-256) | inside `__validate__` | 51,733,728 | 327,157 |
 | `Falcon512ShakeDirectAccount` (SHAKE-256 direct) | inside `__validate__` | 61,878,938 | 427,598 |
-| `HssWotsc2H8Account` | normal signature, inside `validate` | 3,253,630 | 26,162 |
-| `HssWotsc2H10Account` | normal signature (second fixture), inside `validate` | 3,309,378 | 26,560 |
-| `HssWotsc2H10Account` | normal signature, inside `validate` | 3,309,378 | 26,560 |
-| `HssWotsc4H10B6Account` | normal signature (second fixture), inside `validate` | 3,582,422 | 26,406 |
-| `HssWotsc4H10B6Account` | normal signature, inside `validate` | 3,593,342 | 26,506 |
-| `RatchetAccount` | ratchet transaction, slot 1, inside `validate` | 3,615,392 | 26,599 |
-| `RatchetAccount` | ratchet transaction, slot 0, inside `validate` | 3,620,852 | 26,649 |
-| `HssLmots2H10Account` | normal signature, inside `validate` | 3,856,216 | 30,371 |
-| `HssWotsc4H10Account` | normal signature, inside `validate` | 3,962,984 | 29,272 |
-| `HssLmots4H10Account` | normal signature, inside `validate` | 4,328,892 | 31,557 |
-| `HssLmots4H10Account` | normal signature (second fixture), inside `validate` | 4,689,672 | 33,917 |
-| `HssWotsc2H8Account` | subtree switch, inside `validate` | 6,423,990 | 51,514 |
-| `HssWotsc2H10Account` | subtree switch, inside `validate` | 6,546,406 | 52,410 |
-| `HssWotsc4H10B6Account` | subtree switch, inside `validate` | 7,231,290 | 53,148 |
-| `HssLmots2H10Account` | subtree switch, inside `validate` | 7,667,466 | 60,094 |
-| `HssWotsc4H10Account` | subtree switch, inside `validate` | 7,815,398 | 57,484 |
-| `HssLmots4H10Account` | subtree switch, inside `validate` | 9,279,694 | 66,874 |
-| `HssWotsc4H10Account` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 40,358,406 | 293,764 |
-| `RatchetAccount` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 40,359,536 | 293,774 |
+| `HssWotsc2H8Account` | normal signature, inside `validate` | 3,254,520 | 26,171 |
+| `HssWotsc2H10Account` | normal signature (second fixture), inside `validate` | 3,310,268 | 26,569 |
+| `HssWotsc2H10Account` | normal signature, inside `validate` | 3,310,268 | 26,569 |
+| `HssWotsc4H10B6Account` | normal signature (second fixture), inside `validate` | 3,583,312 | 26,415 |
+| `HssWotsc4H10B6Account` | normal signature, inside `validate` | 3,594,232 | 26,515 |
+| `RatchetAccount` | ratchet transaction, slot 0, inside `validate` | 3,627,282 | 26,709 |
+| `RatchetAccount` | ratchet transaction, slot 1, inside `validate` | 3,632,742 | 26,759 |
+| `HssLmots2H10Account` | normal signature, inside `validate` | 3,857,106 | 30,380 |
+| `HssWotsc4H10Account` | normal signature, inside `validate` | 3,963,874 | 29,281 |
+| `HssLmots4H10Account` | normal signature, inside `validate` | 4,329,782 | 31,566 |
+| `HssLmots4H10Account` | normal signature (second fixture), inside `validate` | 4,690,562 | 33,926 |
+| `HssWotsc2H8Account` | subtree switch, inside `validate` | 6,425,280 | 51,527 |
+| `HssWotsc2H10Account` | subtree switch, inside `validate` | 6,547,696 | 52,423 |
+| `HssWotsc4H10B6Account` | subtree switch, inside `validate` | 7,232,580 | 53,161 |
+| `HssLmots2H10Account` | subtree switch, inside `validate` | 7,668,756 | 60,107 |
+| `HssWotsc4H10Account` | subtree switch, inside `validate` | 7,816,688 | 57,497 |
+| `HssLmots4H10Account` | subtree switch, inside `validate` | 9,280,984 | 66,887 |
+| `HssWotsc4H10Account` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 31,866,244 | 209,199 |
+| `RatchetAccount` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 31,914,244 | 209,677 |
