@@ -588,6 +588,7 @@ fn blake_chain_step(
     w3: u32,
     w4: u32,
     nz: NonZero<Pow16>,
+    count: u32,
     addr8: Addr8,
     m: Hash,
 ) -> Hash {
@@ -598,7 +599,7 @@ fn blake_chain_step(
     let (dh, dl) = bounded_int_div_rem(d, nz);
     let out = blake2s_finalize(
         ctx,
-        64 + 38,
+        count,
         BoxTrait::new(
             [
                 w0, w1, w2, w3, w4, upcast(bounded_int_add(bounded_int_mul(al, POW16_U), addr8)),
@@ -621,6 +622,7 @@ fn blake_chain_run(
     w3: u32,
     w4: u32,
     nz: NonZero<Pow16>,
+    count: u32,
     mut addrs: Span<Addr8>,
     v: Hash,
 ) -> Hash {
@@ -629,29 +631,29 @@ fn blake_chain_run(
     let mut v = v;
     if let Some(oct) = addrs.multi_pop_front::<8>() {
         let [a0, a1, a2, a3, a4, a5, a6, a7] = (*oct).unbox();
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a2, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a3, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a4, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a5, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a6, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a7, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a2, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a3, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a4, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a5, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a6, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a7, v);
     }
     if let Some(quad) = addrs.multi_pop_front::<4>() {
         let [a0, a1, a2, a3] = (*quad).unbox();
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a2, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a3, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a2, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a3, v);
     }
     if let Some(pair) = addrs.multi_pop_front::<2>() {
         let [a0, a1] = (*pair).unbox();
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a1, v);
     }
     if let Some(a) = addrs.pop_front() {
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, *a, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, *a, v);
     }
     v
 }
@@ -666,6 +668,7 @@ fn blake_chain_run_short(
     w3: u32,
     w4: u32,
     nz: NonZero<Pow16>,
+    count: u32,
     mut addrs: Span<Addr8>,
     v: Hash,
 ) -> Hash {
@@ -674,11 +677,11 @@ fn blake_chain_run_short(
     let mut v = v;
     if let Some(pair) = addrs.multi_pop_front::<2>() {
         let [a0, a1] = (*pair).unbox();
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, a1, v);
     }
     if let Some(a) = addrs.pop_front() {
-        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, *a, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, count, *a, v);
     }
     v
 }
@@ -906,7 +909,7 @@ fn blake_wots_chain(
     let fifteen: UnitInt<15> = 15;
     let steps: Nib = bounded_int_sub(fifteen, digit);
     let addrs = BLAKE_HASH_ADDRS.span().slice(upcast(digit), upcast(steps));
-    let v = blake_chain_run(ctx, w0, w1, w2, w3, w4, POW16_NZ, addrs, v);
+    let v = blake_chain_run(ctx, w0, w1, w2, w3, w4, POW16_NZ, 64 + 38, addrs, v);
     Some(blake_push_value_shifted(ref words, cur, v))
 }
 
@@ -1282,9 +1285,9 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         let [w0, w1, w2, w3] = *base;
         let addrs = BLAKE_HASH_ADDRS.span().slice(start, end - start);
         if end == 15 {
-            blake_chain_run(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, addrs, v)
+            blake_chain_run(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, 64 + 38, addrs, v)
         } else {
-            blake_chain_run_short(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, addrs, v)
+            blake_chain_run_short(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, 64 + 38, addrs, v)
         }
     }
 
