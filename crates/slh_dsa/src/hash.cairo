@@ -551,16 +551,24 @@ const BLAKE_HASH_ADDRS: [Addr8; 15] = [
 ];
 
 /// One WOTS+ chain step for BLAKE2s: `F` with hash address `addr8 / 256`, given the
-/// precomputed little-endian ADRSc words 0..4.
+/// precomputed little-endian ADRSc words 0..4. `nz` is `2^16`, passed in as a stored value.
 #[inline(always)]
 fn blake_chain_step(
-    ctx: Box<[u32; 8]>, w0: u32, w1: u32, w2: u32, w3: u32, w4: u32, addr8: Addr8, m: Hash,
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    w4: u32,
+    nz: NonZero<Pow16>,
+    addr8: Addr8,
+    m: Hash,
 ) -> Hash {
     let [a, b, c, d] = m;
-    let (ah, al) = split16b(a);
-    let (bh, bl) = split16b(b);
-    let (ch, cl) = split16b(c);
-    let (dh, dl) = split16b(d);
+    let (ah, al) = bounded_int_div_rem(a, nz);
+    let (bh, bl) = bounded_int_div_rem(b, nz);
+    let (ch, cl) = bounded_int_div_rem(c, nz);
+    let (dh, dl) = bounded_int_div_rem(d, nz);
     let out = blake2s_finalize(
         ctx,
         64 + 38,
@@ -574,6 +582,78 @@ fn blake_chain_step(
         .unbox();
     let [o0, o1, o2, o3, _, _, _, _] = out;
     [o0, o1, o2, o3]
+}
+
+/// Runs the chain steps whose hash addresses (times 256) are `addrs`, at most 15, as
+/// straight-line code: one block of eight, four, two and one steps, each taken or skipped.
+fn blake_chain_run(
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    w4: u32,
+    nz: NonZero<Pow16>,
+    mut addrs: Span<Addr8>,
+    v: Hash,
+) -> Hash {
+    // Takes the gas builtin, so the steps of skipped blocks are refunded.
+    core::gas::redeposit_gas();
+    let mut v = v;
+    if let Some(oct) = addrs.multi_pop_front::<8>() {
+        let [a0, a1, a2, a3, a4, a5, a6, a7] = (*oct).unbox();
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a2, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a3, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a4, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a5, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a6, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a7, v);
+    }
+    if let Some(quad) = addrs.multi_pop_front::<4>() {
+        let [a0, a1, a2, a3] = (*quad).unbox();
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a2, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a3, v);
+    }
+    if let Some(pair) = addrs.multi_pop_front::<2>() {
+        let [a0, a1] = (*pair).unbox();
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+    }
+    if let Some(a) = addrs.pop_front() {
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, *a, v);
+    }
+    v
+}
+
+/// Runs the chain steps whose hash addresses (times 256) are `addrs`, at most 3, as
+/// straight-line code: one block of two and one step, each taken or skipped.
+fn blake_chain_run_short(
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    w4: u32,
+    nz: NonZero<Pow16>,
+    mut addrs: Span<Addr8>,
+    v: Hash,
+) -> Hash {
+    // Takes the gas builtin, so the steps of skipped blocks are refunded.
+    core::gas::redeposit_gas();
+    let mut v = v;
+    if let Some(pair) = addrs.multi_pop_front::<2>() {
+        let [a0, a1] = (*pair).unbox();
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a0, v);
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, a1, v);
+    }
+    if let Some(a) = addrs.pop_front() {
+        v = blake_chain_step(ctx, w0, w1, w2, w3, w4, nz, *a, v);
+    }
+    v
 }
 
 /// Appends `values` to `words` at a 2-byte offset (little-endian words): `cur` holds the
@@ -774,31 +854,17 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         [o0, o1, o2, o3]
     }
 
+    #[inline(always)]
     fn chain(
         ctx: @Box<[u32; 8]>, base: @[u32; 4], chain: u32, v: Hash, start: u32, end: u32,
     ) -> Hash {
         let [w0, w1, w2, w3] = *base;
-        let w4 = chain * POW8;
-        let ctx = *ctx;
-        let mut v = v;
-        // Four, then two steps per iteration cut the loop overhead.
-        let mut addrs = BLAKE_HASH_ADDRS.span().slice(start, end - start);
-        while let Some(quad) = addrs.multi_pop_front::<4>() {
-            let [a0, a1, a2, a3] = (*quad).unbox();
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a0, v);
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a1, v);
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a2, v);
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a3, v);
+        let addrs = BLAKE_HASH_ADDRS.span().slice(start, end - start);
+        if end == 15 {
+            blake_chain_run(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, addrs, v)
+        } else {
+            blake_chain_run_short(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, addrs, v)
         }
-        if let Some(pair) = addrs.multi_pop_front::<2>() {
-            let [a0, a1] = (*pair).unbox();
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a0, v);
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a1, v);
-        }
-        if let Some(a) = addrs.pop_front() {
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, *a, v);
-        }
-        v
     }
 
     fn h_msg<P, +SlhParams<P>>(
