@@ -694,3 +694,21 @@ fn test_std_hss_rejects_top_typecode() {
 fn test_std_hss_rejects_unknown_tag() {
     send_hss(hss(), *hss_w1::msgs().at(0), set(hss_w1::switch(), 0, 7));
 }
+
+#[test]
+#[should_panic(expected: "invalid signature length")]
+fn test_std_hss_rejects_long_normal() {
+    let account = hss();
+    send_hss(account, *hss_w1::msgs().at(0), hss_w1::switch());
+    let mut sig = hss_w1::normal();
+    sig.append(0);
+    send_hss(account, *hss_w1::msgs().at(1), sig);
+}
+
+#[test]
+#[should_panic(expected: "invalid signature length")]
+fn test_std_hss_rejects_long_switch() {
+    let mut sig = hss_w1::switch();
+    sig.append(0);
+    send_hss(hss(), *hss_w1::msgs().at(0), sig);
+}
