@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated": "2026-07-14 16:41",
+    "generated": "2026-12-07 15:13",
     "toolchain": {
       "scarb": "2.18.0",
       "snforge": "0.59.0",
@@ -781,8 +781,8 @@
       "verify_l2_gas": 12045449,
       "verify_steps": 97681,
       "verify_builtins": {
-        "poseidon": 19,
-        "range_check": 18581
+        "range_check": 18581,
+        "poseidon": 19
       },
       "calldata_l2_gas": 455680,
       "pct_of_gas_cap": 12.0454,
@@ -922,6 +922,1336 @@
       "implemented": false,
       "notes": "Cheapest Cairo compute; needs research-grade security analysis. Large signature.",
       "measured": false
+    },
+    {
+      "key": "slh_dsa_sha2_128s",
+      "label": "SLH-DSA-SHA2-128s (standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_sha2_128s",
+      "baseline_test": "bench_baseline_slh_dsa_sha2_128s",
+      "validate_test": "bench_validate_slh_dsa_sha2_128s",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_sha2_128s",
+      "contract": "SlhDsaSha2128sAccount",
+      "standardized": "final (FIPS 205), SHA2 category-1 instantiation",
+      "on_chain_hash": "SHA-256 (sha256_process_block syscall, PK.seed midstate reused)",
+      "notes": "Validated against NIST ACVP vectors. 7856-byte signature, one 16-byte value per felt.",
+      "family": "hash-based (stateless)",
+      "nist_category": "1",
+      "sig_felts": 491,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 1893919415,
+      "verify_steps": 4493731,
+      "verify_builtins": {
+        "bitwise": 2451885,
+        "range_check": 214276
+      },
+      "calldata_l2_gas": 2524160,
+      "pct_of_gas_cap": 1893.9194,
+      "pct_of_step_cap": 449.3731,
+      "fits_gas_cap": false,
+      "fits_step_cap": false,
+      "validate_l2_gas": 1894066225,
+      "validate_steps": 4495184,
+      "validate_pct_of_gas_cap": 1894.0662,
+      "validate_pct_of_step_cap": 449.5184,
+      "validate_fits": false,
+      "class_felts": 10611,
+      "class_bytes": 210919,
+      "verify_profile": [
+        {
+          "function": "Sha256ProcessBlock",
+          "flat_steps": 4105533,
+          "flat_pct": 91.34,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::chain[264-382]",
+          "flat_steps": 242061,
+          "flat_pct": 5.39,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::h",
+          "flat_steps": 44352,
+          "flat_pct": 0.99,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::sha_push_shifted[244-641]",
+          "flat_steps": 22394,
+          "flat_pct": 0.5,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[3520-3755]",
+          "flat_steps": 20130,
+          "flat_pct": 0.45,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]",
+          "flat_steps": 14707,
+          "flat_pct": 0.33,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(16), NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 7580,
+          "flat_pct": 0.17,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]",
+          "flat_steps": 5386,
+          "flat_pct": 0.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Bytes::hash_bytes[152-371]",
+          "flat_steps": 5179,
+          "flat_pct": 0.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1290-1362]",
+          "flat_steps": 3682,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::t[584-716]",
+          "flat_steps": 2692,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Bytes::append_bytes[61-521]",
+          "flat_steps": 2042,
+          "flat_pct": 0.05,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::t[350-428]",
+          "flat_steps": 2016,
+          "flat_pct": 0.04,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::f",
+          "flat_steps": 1792,
+          "flat_pct": 0.04,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 1387,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 1225,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::base",
+          "flat_steps": 1148,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 1113,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 997,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::sha2::signature",
+          "flat_steps": 986,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::append_u128_be[187-360]",
+          "flat_steps": 940,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::wots_msg",
+          "flat_steps": 651,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 612,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::t",
+          "flat_steps": 576,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[3520-3755]{NotSpecialized, NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 546,
+          "flat_pct": 0.01,
+          "harness": false
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_blake2s_128s",
+      "label": "SLH-DSA-128s BLAKE2s (non-standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_blake2s_128s",
+      "baseline_test": "bench_baseline_slh_dsa_blake2s_128s",
+      "validate_test": "bench_validate_slh_dsa_blake2s_128s",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_blake2s_128s",
+      "contract": "SlhDsaBlake2s128sAccount",
+      "standardized": "non-standard: FIPS 205 128s construction with BLAKE2s in place of SHA-256",
+      "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
+      "notes": "Same bytes hashed as SHA2-128s; hash swapped. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; FIPS 205 128s parameters)",
+      "sig_felts": 491,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 31679494,
+      "verify_steps": 207363,
+      "verify_builtins": {
+        "bitwise": 16,
+        "range_check": 42551
+      },
+      "calldata_l2_gas": 2524160,
+      "pct_of_gas_cap": 31.6795,
+      "pct_of_step_cap": 20.7363,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 31827204,
+      "validate_steps": 208824,
+      "validate_pct_of_gas_cap": 31.8272,
+      "validate_pct_of_step_cap": 20.8824,
+      "validate_fits": true,
+      "class_felts": 11369,
+      "class_bytes": 228917,
+      "verify_profile": [
+        {
+          "function": "pqbench_slh_dsa::hash::blake_chain_run",
+          "flat_steps": 121855,
+          "flat_pct": 58.47,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_climb[448-937]",
+          "flat_steps": 45891,
+          "flat_pct": 22.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_word",
+          "flat_steps": 24477,
+          "flat_pct": 11.74,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_pk_w16",
+          "flat_steps": 4670,
+          "flat_pct": 2.24,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb_blocks[409-581]",
+          "flat_steps": 2093,
+          "flat_pct": 1.0,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 1592,
+          "flat_pct": 0.76,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::f",
+          "flat_steps": 1372,
+          "flat_pct": 0.66,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 997,
+          "flat_pct": 0.48,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::blake::signature",
+          "flat_steps": 986,
+          "flat_pct": 0.47,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_push_shifted[248-694]",
+          "flat_steps": 925,
+          "flat_pct": 0.44,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base{NotSpecialized, NotSpecialized, NotSpecialized, 2, 0, }",
+          "flat_steps": 738,
+          "flat_pct": 0.35,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 654,
+          "flat_pct": 0.31,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_h_msg",
+          "flat_steps": 362,
+          "flat_pct": 0.17,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base",
+          "flat_steps": 348,
+          "flat_pct": 0.17,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 284,
+          "flat_pct": 0.14,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[653-701]",
+          "flat_steps": 224,
+          "flat_pct": 0.11,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb_blocks[409-581]{NotSpecialized, 64, NotSpecialized, }",
+          "flat_steps": 210,
+          "flat_pct": 0.1,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[400-612]",
+          "flat_steps": 165,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base{NotSpecialized, 0, NotSpecialized, 2, 0, }",
+          "flat_steps": 119,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 109,
+          "flat_pct": 0.05,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 80,
+          "flat_pct": 0.04,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb",
+          "flat_steps": 65,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::t",
+          "flat_steps": 54,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[701-760]",
+          "flat_steps": 41,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::bench::bench_verify_slh_dsa_blake2s_128s",
+          "flat_steps": 41,
+          "flat_pct": 0.02,
+          "harness": false
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_blake2s_128f",
+      "label": "SLH-DSA-128f BLAKE2s (non-standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_blake2s_128f",
+      "baseline_test": "bench_baseline_slh_dsa_blake2s_128f",
+      "validate_test": "bench_validate_slh_dsa_blake2s_128f",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_blake2s_128f",
+      "contract": "SlhDsaBlake2s128fAccount",
+      "standardized": "non-standard: FIPS 205 128f construction with BLAKE2s in place of SHA-256",
+      "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
+      "notes": "Same bytes hashed as SHA2-128f; hash swapped. 17088-byte signature. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; FIPS 205 128f parameters)",
+      "sig_felts": 1068,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 85697138,
+      "verify_steps": 549210,
+      "verify_builtins": {
+        "bitwise": 20,
+        "range_check": 109340
+      },
+      "calldata_l2_gas": 5478400,
+      "pct_of_gas_cap": 85.6971,
+      "pct_of_step_cap": 54.921,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 85844848,
+      "validate_steps": 550671,
+      "validate_pct_of_gas_cap": 85.8448,
+      "validate_pct_of_step_cap": 55.0671,
+      "validate_fits": true,
+      "class_felts": 11666,
+      "class_bytes": 232483,
+      "verify_profile": [
+        {
+          "function": "pqbench_slh_dsa::hash::blake_chain_run",
+          "flat_steps": 378282,
+          "flat_pct": 68.6,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_word",
+          "flat_steps": 76906,
+          "flat_pct": 13.95,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_climb[448-937]",
+          "flat_steps": 53543,
+          "flat_pct": 9.71,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_pk_w16",
+          "flat_steps": 14622,
+          "flat_pct": 2.65,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb_blocks[409-581]",
+          "flat_steps": 6578,
+          "flat_pct": 1.19,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 3872,
+          "flat_pct": 0.7,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::f",
+          "flat_steps": 3234,
+          "flat_pct": 0.59,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base{NotSpecialized, NotSpecialized, NotSpecialized, 2, 0, }",
+          "flat_steps": 2583,
+          "flat_pct": 0.47,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 2335,
+          "flat_pct": 0.42,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 2199,
+          "flat_pct": 0.4,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_push_shifted[248-694]",
+          "flat_steps": 2160,
+          "flat_pct": 0.39,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::blake_128f::signature",
+          "flat_steps": 2140,
+          "flat_pct": 0.39,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb_blocks[409-581]{NotSpecialized, 64, NotSpecialized, }",
+          "flat_steps": 660,
+          "flat_pct": 0.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_h_msg",
+          "flat_steps": 441,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[400-612]",
+          "flat_steps": 385,
+          "flat_pct": 0.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base",
+          "flat_steps": 348,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 336,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[653-701]",
+          "flat_steps": 164,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base{NotSpecialized, 0, NotSpecialized, 2, 0, }",
+          "flat_steps": 119,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 109,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[701-760]",
+          "flat_steps": 97,
+          "flat_pct": 0.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 80,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb",
+          "flat_steps": 65,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::t",
+          "flat_steps": 54,
+          "flat_pct": 0.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_blake2s_128f",
+          "flat_steps": 41,
+          "flat_pct": 0.01,
+          "harness": false
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_poseidon_128s",
+      "label": "SLH-DSA-128s Poseidon felt-native (non-standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_poseidon_128s",
+      "baseline_test": "bench_baseline_slh_dsa_poseidon_128s",
+      "validate_test": "bench_validate_slh_dsa_poseidon_128s",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_poseidon_128s",
+      "contract": "SlhDsaPoseidon128sAccount",
+      "standardized": "non-standard: FIPS 205 128s tree structure with a felt-native Poseidon tweakable hash",
+      "on_chain_hash": "Poseidon (core::poseidon hades_permutation; one permutation per F and H)",
+      "notes": "Each value is one field element; PK.seed is 128 bits. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; FIPS 205 128s parameters)",
+      "sig_felts": 491,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 10882046,
+      "verify_steps": 92921,
+      "verify_builtins": {
+        "range_check": 6011,
+        "poseidon": 2346
+      },
+      "calldata_l2_gas": 2524160,
+      "pct_of_gas_cap": 10.882,
+      "pct_of_step_cap": 9.2921,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 11029756,
+      "validate_steps": 94382,
+      "validate_pct_of_gas_cap": 11.0298,
+      "validate_pct_of_step_cap": 9.4382,
+      "validate_fits": true,
+      "class_felts": 4622,
+      "class_bytes": 94294,
+      "verify_profile": [
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::chain[378-523]",
+          "flat_steps": 50812,
+          "flat_pct": 54.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[3520-3755]",
+          "flat_steps": 10217,
+          "flat_pct": 10.87,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]",
+          "flat_steps": 8045,
+          "flat_pct": 8.56,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(16), NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 7577,
+          "flat_pct": 8.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::t[208-451]",
+          "flat_steps": 4012,
+          "flat_pct": 4.27,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1290-1362]",
+          "flat_steps": 3682,
+          "flat_pct": 3.92,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]",
+          "flat_steps": 2977,
+          "flat_pct": 3.17,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 998,
+          "flat_pct": 1.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 998,
+          "flat_pct": 1.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::poseidon_128s::signature",
+          "flat_steps": 986,
+          "flat_pct": 1.05,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 839,
+          "flat_pct": 0.89,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 581,
+          "flat_pct": 0.62,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1049-1213]{NotSpecialized, NonZero(16), NotSpecialized, NotSpecialized, }",
+          "flat_steps": 518,
+          "flat_pct": 0.55,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1401-1473]",
+          "flat_steps": 434,
+          "flat_pct": 0.46,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 292,
+          "flat_pct": 0.31,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(16), array![], 0, 0, }",
+          "flat_steps": 203,
+          "flat_pct": 0.22,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1049-1213]{NotSpecialized, NonZero(16), array![], 0, }",
+          "flat_steps": 189,
+          "flat_pct": 0.2,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 151,
+          "flat_pct": 0.16,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 133,
+          "flat_pct": 0.14,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::h_msg",
+          "flat_steps": 95,
+          "flat_pct": 0.1,
+          "harness": false
+        },
+        {
+          "function": "core::poseidon::_poseidon_hash_span_inner",
+          "flat_steps": 79,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]{NotSpecialized, NotSpecialized, 0, array![], NotSpecialized, NotSpecialized, }",
+          "flat_steps": 55,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_poseidon_128s",
+          "flat_steps": 40,
+          "flat_pct": 0.04,
+          "harness": false
+        },
+        {
+          "function": "snforge_std::cheatcode::execute_cheatcode_and_deserialize",
+          "flat_steps": 31,
+          "flat_pct": 0.03,
+          "harness": true
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_poseidon_128s__snforge_internal_test_generated",
+          "flat_steps": 26,
+          "flat_pct": 0.03,
+          "harness": true
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_sha2_128_24",
+      "label": "SLH-DSA-SHA2-128-24 (NIST SP 800-230 ipd, 2^24 signatures per key)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_sha2_128_24",
+      "baseline_test": "bench_baseline_slh_dsa_sha2_128_24",
+      "validate_test": "bench_validate_slh_dsa_sha2_128_24",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_sha2_128_24",
+      "contract": "SlhDsaSha2128_24Account",
+      "standardized": "draft (NIST SP 800-230 ipd, Apr 2026), SHA2 category-1 instantiation",
+      "on_chain_hash": "SHA-256 (sha256_process_block syscall, PK.seed midstate reused)",
+      "notes": "3856-byte signature, one 16-byte value per felt. At most 2^24 signatures per key; the account refuses nonce >= 2^24.",
+      "family": "hash-based (stateless)",
+      "nist_category": "1 (draft parameter set)",
+      "sig_felts": 241,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 259375320,
+      "verify_steps": 643732,
+      "verify_builtins": {
+        "bitwise": 330040,
+        "range_check": 36554
+      },
+      "calldata_l2_gas": 1244160,
+      "pct_of_gas_cap": 259.3753,
+      "pct_of_step_cap": 64.3732,
+      "fits_gas_cap": false,
+      "fits_step_cap": true,
+      "validate_l2_gas": 259523440,
+      "validate_steps": 645196,
+      "validate_pct_of_gas_cap": 259.5234,
+      "validate_pct_of_step_cap": 64.5196,
+      "validate_fits": false,
+      "class_felts": 10703,
+      "class_bytes": 212751,
+      "verify_profile": [
+        {
+          "function": "Sha256ProcessBlock",
+          "flat_steps": 552632,
+          "flat_pct": 85.77,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::h",
+          "flat_steps": 31872,
+          "flat_pct": 4.95,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::chain[264-382]",
+          "flat_steps": 13676,
+          "flat_pct": 2.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]",
+          "flat_steps": 13039,
+          "flat_pct": 2.02,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::sha_push_shifted[244-641]",
+          "flat_steps": 6394,
+          "flat_pct": 0.99,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[3520-3755]",
+          "flat_steps": 5636,
+          "flat_pct": 0.87,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Bytes::hash_bytes[152-371]",
+          "flat_steps": 5179,
+          "flat_pct": 0.8,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(4), NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 2187,
+          "flat_pct": 0.34,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Bytes::append_bytes[61-521]",
+          "flat_steps": 2042,
+          "flat_pct": 0.32,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]",
+          "flat_steps": 1984,
+          "flat_pct": 0.31,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1290-1362]",
+          "flat_steps": 1038,
+          "flat_pct": 0.16,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::append_u128_be[187-360]",
+          "flat_steps": 940,
+          "flat_pct": 0.15,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::f",
+          "flat_steps": 768,
+          "flat_pct": 0.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::t[584-716]",
+          "flat_steps": 724,
+          "flat_pct": 0.11,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 547,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::append_u128_be[390-459]",
+          "flat_steps": 540,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::byte_h_msg[621-670]",
+          "flat_steps": 524,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 524,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::sha2_128_24::signature",
+          "flat_steps": 486,
+          "flat_pct": 0.08,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 435,
+          "flat_pct": 0.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::byte_h_msg[1682-1788]{NotSpecialized, NotSpecialized, NotSpecialized, @18, }",
+          "flat_steps": 337,
+          "flat_pct": 0.05,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 288,
+          "flat_pct": 0.04,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Sha2Hash::t[350-428]",
+          "flat_steps": 218,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::byte_h_msg{NotSpecialized, NotSpecialized, NotSpecialized, NotSpecialized, 18, 3, }",
+          "flat_steps": 180,
+          "flat_pct": 0.03,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 171,
+          "flat_pct": 0.03,
+          "harness": false
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_blake2s_128_24",
+      "label": "SLH-DSA-128-24 BLAKE2s (non-standard hash, 2^24 signatures per key)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_blake2s_128_24",
+      "baseline_test": "bench_baseline_slh_dsa_blake2s_128_24",
+      "validate_test": "bench_validate_slh_dsa_blake2s_128_24",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_blake2s_128_24",
+      "contract": "SlhDsaBlake2s128_24Account",
+      "standardized": "non-standard: SP 800-230 ipd 128-24 parameters with BLAKE2s in place of SHA-256",
+      "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
+      "notes": "Same bytes hashed as SHA2-128-24; hash swapped. At most 2^24 signatures per key. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; SP 800-230 ipd category-1 parameters)",
+      "sig_felts": 241,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 7519398,
+      "verify_steps": 56050,
+      "verify_builtins": {
+        "bitwise": 16,
+        "range_check": 12082
+      },
+      "calldata_l2_gas": 1244160,
+      "pct_of_gas_cap": 7.5194,
+      "pct_of_step_cap": 5.605,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 7668428,
+      "validate_steps": 57522,
+      "validate_pct_of_gas_cap": 7.6684,
+      "validate_pct_of_step_cap": 5.7522,
+      "validate_fits": true,
+      "class_felts": 8831,
+      "class_bytes": 165879,
+      "verify_profile": [
+        {
+          "function": "pqbench_slh_dsa::hash::blake_climb[448-937]",
+          "flat_steps": 32708,
+          "flat_pct": 57.79,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_pk_w4[1429-1775]",
+          "flat_steps": 9664,
+          "flat_pct": 17.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_chain_run_short",
+          "flat_steps": 8264,
+          "flat_pct": 14.6,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 632,
+          "flat_pct": 1.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_push_digits_w4",
+          "flat_steps": 620,
+          "flat_pct": 1.1,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::f",
+          "flat_steps": 588,
+          "flat_pct": 1.04,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb_blocks[409-581]",
+          "flat_steps": 571,
+          "flat_pct": 1.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::blake_128_24::signature",
+          "flat_steps": 486,
+          "flat_pct": 0.86,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 435,
+          "flat_pct": 0.77,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_push_shifted[248-694]",
+          "flat_steps": 405,
+          "flat_pct": 0.72,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_h_msg",
+          "flat_steps": 361,
+          "flat_pct": 0.64,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base",
+          "flat_steps": 348,
+          "flat_pct": 0.61,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_wots_pk_w4",
+          "flat_steps": 301,
+          "flat_pct": 0.53,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 284,
+          "flat_pct": 0.5,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[653-701]",
+          "flat_steps": 224,
+          "flat_pct": 0.4,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::base{NotSpecialized, 0, NotSpecialized, 2, 0, }",
+          "flat_steps": 119,
+          "flat_pct": 0.21,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 109,
+          "flat_pct": 0.19,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 79,
+          "flat_pct": 0.14,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[400-612]",
+          "flat_steps": 77,
+          "flat_pct": 0.14,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb",
+          "flat_steps": 65,
+          "flat_pct": 0.11,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::Blake2sHash::t",
+          "flat_steps": 54,
+          "flat_pct": 0.1,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::hash::blake_absorb[701-760]",
+          "flat_steps": 41,
+          "flat_pct": 0.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_blake2s_128_24",
+          "flat_steps": 41,
+          "flat_pct": 0.07,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 33,
+          "flat_pct": 0.06,
+          "harness": false
+        },
+        {
+          "function": "snforge_std::cheatcode::execute_cheatcode_and_deserialize",
+          "flat_steps": 31,
+          "flat_pct": 0.05,
+          "harness": true
+        }
+      ]
+    },
+    {
+      "key": "slh_dsa_poseidon_128_24",
+      "label": "SLH-DSA-128-24 Poseidon felt-native (non-standard hash, 2^24 signatures per key)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_poseidon_128_24",
+      "baseline_test": "bench_baseline_slh_dsa_poseidon_128_24",
+      "validate_test": "bench_validate_slh_dsa_poseidon_128_24",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_poseidon_128_24",
+      "contract": "SlhDsaPoseidon128_24Account",
+      "standardized": "non-standard: SP 800-230 ipd 128-24 tree structure with a felt-native Poseidon tweakable hash",
+      "on_chain_hash": "Poseidon (core::poseidon hades_permutation; one permutation per F and H)",
+      "notes": "Each value is one field element; PK.seed is 128 bits. At most 2^24 signatures per key. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; SP 800-230 ipd category-1 parameters)",
+      "sig_felts": 241,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none",
+      "measured": true,
+      "verify_l2_gas": 2402520,
+      "verify_steps": 21219,
+      "verify_builtins": {
+        "range_check": 1699,
+        "poseidon": 320
+      },
+      "calldata_l2_gas": 1244160,
+      "pct_of_gas_cap": 2.4025,
+      "pct_of_step_cap": 2.1219,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 2551550,
+      "validate_steps": 22691,
+      "validate_pct_of_gas_cap": 2.5516,
+      "validate_pct_of_step_cap": 2.2691,
+      "validate_fits": true,
+      "class_felts": 4737,
+      "class_bytes": 95986,
+      "verify_profile": [
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]",
+          "flat_steps": 7014,
+          "flat_pct": 32.22,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::chain[378-523]",
+          "flat_steps": 4031,
+          "flat_pct": 18.52,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[3520-3755]",
+          "flat_steps": 2827,
+          "flat_pct": 12.99,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(4), NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 2187,
+          "flat_pct": 10.05,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::t[208-451]",
+          "flat_steps": 1168,
+          "flat_pct": 5.37,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]",
+          "flat_steps": 1067,
+          "flat_pct": 4.9,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1290-1362]",
+          "flat_steps": 1038,
+          "flat_pct": 4.77,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::fixtures::poseidon_128_24::signature",
+          "flat_steps": 486,
+          "flat_pct": 2.23,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1259-1427]",
+          "flat_steps": 438,
+          "flat_pct": 2.01,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]",
+          "flat_steps": 343,
+          "flat_pct": 1.58,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2039-2518]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 247,
+          "flat_pct": 1.13,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner",
+          "flat_steps": 152,
+          "flat_pct": 0.7,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 133,
+          "flat_pct": 0.61,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1049-1213]{NotSpecialized, NonZero(4), NotSpecialized, NotSpecialized, }",
+          "flat_steps": 104,
+          "flat_pct": 0.48,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::poseidon::PoseidonHash::h_msg",
+          "flat_steps": 96,
+          "flat_pct": 0.44,
+          "harness": false
+        },
+        {
+          "function": "core::poseidon::_poseidon_hash_span_inner",
+          "flat_steps": 79,
+          "flat_pct": 0.36,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1401-1473]",
+          "flat_steps": 78,
+          "flat_pct": 0.36,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[1689-2578]{NotSpecialized, NotSpecialized, 0, array![], NotSpecialized, NotSpecialized, }",
+          "flat_steps": 55,
+          "flat_pct": 0.25,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[4192-4672]{NotSpecialized, NotSpecialized, 0, NotSpecialized, NotSpecialized, NotSpecialized, }",
+          "flat_steps": 41,
+          "flat_pct": 0.19,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_poseidon_128_24",
+          "flat_steps": 40,
+          "flat_pct": 0.18,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::verify_inner[2869-4708]",
+          "flat_steps": 31,
+          "flat_pct": 0.14,
+          "harness": false
+        },
+        {
+          "function": "snforge_std::cheatcode::execute_cheatcode_and_deserialize",
+          "flat_steps": 31,
+          "flat_pct": 0.14,
+          "harness": true
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[717-894]{NotSpecialized, NonZero(4), array![], 0, 0, }",
+          "flat_steps": 29,
+          "flat_pct": 0.13,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa::verify::wots_digits[1049-1213]{NotSpecialized, NonZero(4), array![], 0, }",
+          "flat_steps": 27,
+          "flat_pct": 0.12,
+          "harness": false
+        },
+        {
+          "function": "pqbench_slh_dsa_integrationtest::tiny::bench_verify_slh_dsa_poseidon_128_24__snforge_internal_test_generated",
+          "flat_steps": 26,
+          "flat_pct": 0.12,
+          "harness": true
+        }
+      ]
     }
   ]
 }
