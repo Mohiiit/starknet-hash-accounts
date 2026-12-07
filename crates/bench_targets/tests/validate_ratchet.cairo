@@ -323,3 +323,12 @@ fn test_ratchet_rejects_wrong_root() {
     let account = deploy_with(ratchet::id(), *ratchet::roots().at(1));
     send(account, *ratchet::msgs().at(0), ratchet::sig0());
 }
+
+#[test]
+fn test_ratchet_accepts_signature_under_rotated_key() {
+    let account = deploy_with(ratchet::id() + 1, *ratchet::roots().at(1));
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+    account.rotate_ratchet(ratchet::id(), *ratchet::roots().at(0));
+    send(account, *ratchet::msgs().at(0), ratchet::sig0());
+    assert!(account.ratchet_state() == RatchetState { root: *ratchet::roots().at(1), slot: 1 });
+}
