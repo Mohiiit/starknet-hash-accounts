@@ -23,6 +23,7 @@
 //! BLAKE2s. Values are never converted between the two orders inside the hot loops.
 
 use core::blake::{blake2s_compress, blake2s_finalize};
+use corelib_imports::bounded_int::bounded_int::SubHelper;
 use corelib_imports::bounded_int::{
     AddHelper, BoundedInt, DivRemHelper, MulHelper, UnitInt, bounded_int_div_rem, downcast, upcast,
 };
@@ -831,10 +832,99 @@ impl DivRemCsum16By16 of DivRemHelper<Csum16, Pow4> {
     type RemT = Nib;
 }
 
-/// Appends the eight base-16 digits of the four bytes of little-endian word `w`, most
-/// significant digit of the first byte first, and returns their sum.
+/// Appends the four words of `v` to a little-endian word stream at a 2-byte offset: `cur`
+/// holds the pending low half of the next word; returns the new pending half.
 #[inline(always)]
-fn blake_push_nibbles(ref digits: Array<u32>, w: u32) -> felt252 {
+fn blake_push_value_shifted(ref words: Array<u32>, cur: B16, v: Hash) -> B16 {
+    let [a, b, c, d] = v;
+    let (ah, al) = bounded_int_div_rem(a, POW16_NZ);
+    let (bh, bl) = bounded_int_div_rem(b, POW16_NZ);
+    let (ch, cl) = bounded_int_div_rem(c, POW16_NZ);
+    let (dh, dl) = bounded_int_div_rem(d, POW16_NZ);
+    words.append(join16(al, cur));
+    words.append(join16(bl, ah));
+    words.append(join16(cl, bh));
+    words.append(join16(dl, ch));
+    dh
+}
+
+/// The first chain address (shifted left by 8) of a group of WOTS+ chains: word 4 of ADRSc.
+type ChainBase = BoundedInt<0, 0x2000>;
+impl AddChainBase1 of AddHelper<ChainBase, UnitInt<0x100>> {
+    type Result = BoundedInt<0x100, 0x2100>;
+}
+impl AddChainBase2 of AddHelper<ChainBase, UnitInt<0x200>> {
+    type Result = BoundedInt<0x200, 0x2200>;
+}
+impl AddChainBase3 of AddHelper<ChainBase, UnitInt<0x300>> {
+    type Result = BoundedInt<0x300, 0x2300>;
+}
+impl AddChainBase4 of AddHelper<ChainBase, UnitInt<0x400>> {
+    type Result = BoundedInt<0x400, 0x2400>;
+}
+impl AddChainBase5 of AddHelper<ChainBase, UnitInt<0x500>> {
+    type Result = BoundedInt<0x500, 0x2500>;
+}
+impl AddChainBase6 of AddHelper<ChainBase, UnitInt<0x600>> {
+    type Result = BoundedInt<0x600, 0x2600>;
+}
+impl AddChainBase7 of AddHelper<ChainBase, UnitInt<0x700>> {
+    type Result = BoundedInt<0x700, 0x2700>;
+}
+const OFF1: UnitInt<0x100> = 0x100;
+const OFF2: UnitInt<0x200> = 0x200;
+const OFF3: UnitInt<0x300> = 0x300;
+const OFF4: UnitInt<0x400> = 0x400;
+const OFF5: UnitInt<0x500> = 0x500;
+const OFF6: UnitInt<0x600> = 0x600;
+const OFF7: UnitInt<0x700> = 0x700;
+impl SubFifteenNib of SubHelper<UnitInt<15>, Nib> {
+    type Result = Nib;
+}
+extern fn bounded_int_sub<Lhs, Rhs, impl H: SubHelper<Lhs, Rhs>>(
+    lhs: Lhs, rhs: Rhs,
+) -> H::Result nopanic;
+
+/// One WOTS+ chain (w = 16) of a public-key recovery: decodes the signature value `f`,
+/// applies `F` from hash address `digit` to 14 under chain word `w4`, and appends the end
+/// of the chain to the `T_len` word stream (`cur` is the pending half-word).
+#[inline(always)]
+fn blake_wots_chain(
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    w4: u32,
+    digit: Nib,
+    f: felt252,
+    ref words: Array<u32>,
+    cur: B16,
+) -> Option<B16> {
+    let v = decode_words(f)?;
+    let fifteen: UnitInt<15> = 15;
+    let steps: Nib = bounded_int_sub(fifteen, digit);
+    let addrs = BLAKE_HASH_ADDRS.span().slice(upcast(digit), upcast(steps));
+    let v = blake_chain_run(ctx, w0, w1, w2, w3, w4, POW16_NZ, addrs, v);
+    Some(blake_push_value_shifted(ref words, cur, v))
+}
+
+/// The eight WOTS+ chains (w = 16) whose digits are the base-16 digits of the four bytes of
+/// little-endian node word `w` (most significant digit of the first byte first), with chain
+/// words `base, base + 0x100, ...`. Reads eight felts from `sig`; returns the pending
+/// half-word of the `T_len` stream and the sum of the eight digits.
+fn blake_wots_word(
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    base: ChainBase,
+    w: u32,
+    ref sig: Span<felt252>,
+    ref words: Array<u32>,
+    cur: B16,
+) -> Option<(B16, felt252)> {
     let (q, n0) = bounded_int_div_rem(w, POW4_NZ);
     let (q, n1) = bounded_int_div_rem(q, POW4_NZ);
     let (q, n2) = bounded_int_div_rem(q, POW4_NZ);
@@ -842,15 +932,24 @@ fn blake_push_nibbles(ref digits: Array<u32>, w: u32) -> felt252 {
     let (q, n4) = bounded_int_div_rem(q, POW4_NZ);
     let (q, n5) = bounded_int_div_rem(q, POW4_NZ);
     let (n7, n6) = bounded_int_div_rem(q, POW4_NZ);
-    digits.append(upcast(n1));
-    digits.append(upcast(n0));
-    digits.append(upcast(n3));
-    digits.append(upcast(n2));
-    digits.append(upcast(n5));
-    digits.append(upcast(n4));
-    digits.append(upcast(n7));
-    digits.append(upcast(n6));
-    let s: felt252 = upcast::<Nib, felt252>(n0)
+    let fs = sig.multi_pop_front::<8>()?;
+    let [f0, f1, f2, f3, f4, f5, f6, f7] = (*fs).unbox();
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, upcast(base), n1, f0, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF1));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n0, f1, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF2));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n3, f2, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF3));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n2, f3, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF4));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n5, f4, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF5));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n4, f5, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF6));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n7, f6, ref words, cur)?;
+    let w4: u32 = upcast(bounded_int_add(base, OFF7));
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, w4, n6, f7, ref words, cur)?;
+    let sum: felt252 = upcast::<Nib, felt252>(n0)
         + upcast(n1)
         + upcast(n2)
         + upcast(n3)
@@ -858,43 +957,7 @@ fn blake_push_nibbles(ref digits: Array<u32>, w: u32) -> felt252 {
         + upcast(n5)
         + upcast(n6)
         + upcast(n7);
-    s
-}
-
-/// The 35 WOTS+ digits (w = 16) of the 16 bytes held by little-endian words `v`: 32 message
-/// digits, then the three checksum digits, most significant first (FIPS 205 Algorithm 7,
-/// lines 1-7 with lg_w = 4).
-fn blake_wots_digits_w16(v: Hash) -> Array<u32> {
-    let [a, b, c, d] = v;
-    let mut digits: Array<u32> = array![];
-    let sum = blake_push_nibbles(ref digits, a)
-        + blake_push_nibbles(ref digits, b)
-        + blake_push_nibbles(ref digits, c)
-        + blake_push_nibbles(ref digits, d);
-    // 0 <= sum <= 480, so the checksum is in [0, 480].
-    let csum: Csum = (480 - sum).try_into().unwrap();
-    let (q, c2) = bounded_int_div_rem(csum, POW4_NZ);
-    let (c0, c1) = bounded_int_div_rem(q, POW4_NZ);
-    digits.append(upcast(c0));
-    digits.append(upcast(c1));
-    digits.append(upcast(c2));
-    digits
-}
-
-/// Appends the four words of `v` to a little-endian word stream at a 2-byte offset: `cur`
-/// holds the pending low half of the next word; returns the new pending half.
-#[inline(always)]
-fn blake_push_value_shifted(ref words: Array<u32>, cur: u32, v: Hash, nz: NonZero<Pow16>) -> u32 {
-    let [a, b, c, d] = v;
-    let (ah, al) = bounded_int_div_rem(a, nz);
-    let (bh, bl) = bounded_int_div_rem(b, nz);
-    let (ch, cl) = bounded_int_div_rem(c, nz);
-    let (dh, dl) = bounded_int_div_rem(d, nz);
-    words.append(cur + upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)));
-    words.append(join16(bl, ah));
-    words.append(join16(cl, bh));
-    words.append(join16(dl, ch));
-    upcast(dh)
+    Some((cur, sum))
 }
 
 /// BLAKE2s over a little-endian word stream whose length is a non-zero multiple of 16,
@@ -913,9 +976,10 @@ fn blake_absorb_blocks(
     blake2s_finalize(state, total_bytes, *block).unbox()
 }
 
-/// The WOTS+ public key for w = 16 with BLAKE2s (see [`TweakableHash::wots_pk`]): digits
-/// straight from the node words, each chain completed and appended to the `T_len` word stream
-/// at once.
+/// The WOTS+ public key for w = 16 with BLAKE2s (see [`TweakableHash::wots_pk`]): the 32
+/// message digits come straight from the node words and the 3 checksum digits from their
+/// sum (FIPS 205 Algorithm 7, lines 1-7 with lg_w = 4); each chain is completed and appended
+/// to the `T_len` word stream at once.
 fn blake_wots_pk_w16(
     ctx: @Box<[u32; 8]>, layer: u32, tree: u64, leaf: u32, node: Hash, ref sig: Span<felt252>,
 ) -> Option<Hash> {
@@ -928,19 +992,23 @@ fn blake_wots_pk_w16(
     let w1 = p1;
     let w2 = p2 + kw2;
     let ctx = *ctx;
-    let digits = blake_wots_digits_w16(node);
+    let [a, b, c, d] = node;
     let mut words: Array<u32> = array![p0, p1, p2 + POW8 + kw2, w3, 0];
-    let mut cur: u32 = 0;
-    let mut w4: u32 = 0;
-    for digit in digits {
-        let v = decode_words(*sig.pop_front()?)?;
-        let addrs = BLAKE_HASH_ADDRS.span().slice(digit, 15 - digit);
-        let v = blake_chain_run(ctx, w0, w1, w2, w3, w4, POW16_NZ, addrs, v);
-        cur = blake_push_value_shifted(ref words, cur, v, POW16_NZ);
-        w4 += POW8;
-    }
-    // 22 + 35 * 16 = 582 bytes: 146 words, padded to 160.
-    words.append(cur);
+    let (cur, s0) = blake_wots_word(ctx, w0, w1, w2, w3, 0, a, ref sig, ref words, 0)?;
+    let (cur, s1) = blake_wots_word(ctx, w0, w1, w2, w3, 0x800, b, ref sig, ref words, cur)?;
+    let (cur, s2) = blake_wots_word(ctx, w0, w1, w2, w3, 0x1000, c, ref sig, ref words, cur)?;
+    let (cur, s3) = blake_wots_word(ctx, w0, w1, w2, w3, 0x1800, d, ref sig, ref words, cur)?;
+    // The digit sum is at most 32 * 15 = 480, so the checksum is in [0, 480].
+    let csum: Csum = (480 - (s0 + s1 + s2 + s3)).try_into().unwrap();
+    let (q, c2) = bounded_int_div_rem(csum, POW4_NZ);
+    let (c0, c1) = bounded_int_div_rem(q, POW4_NZ);
+    let fs = sig.multi_pop_front::<3>()?;
+    let [f0, f1, f2] = (*fs).unbox();
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, 0x2000, upcast(c0), f0, ref words, cur)?;
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, 0x2100, c1, f1, ref words, cur)?;
+    let cur = blake_wots_chain(ctx, w0, w1, w2, w3, 0x2200, c2, f2, ref words, cur)?;
+    // 22 + 35 * 16 = 582 bytes: 146 words, zero-padded to 160.
+    words.append(upcast(cur));
     words.append(0);
     words.append(0);
     words.append(0);
