@@ -240,22 +240,22 @@
       "package": "pqbench_targets",
       "test": "bench_validate_ratchet",
       "baseline": "bench_validate_base_ratchet",
-      "l2_gas": 3621822,
-      "steps": 26659
+      "l2_gas": 3627282,
+      "steps": 26709
     },
     "validate_ratchet_backup": {
       "package": "pqbench_targets",
       "test": "bench_validate_ratchet_backup",
       "baseline": "bench_validate_base_ratchet_backup",
-      "l2_gas": 31868074,
-      "steps": 209216
+      "l2_gas": 31914244,
+      "steps": 209677
     },
     "validate_ratchet_second": {
       "package": "pqbench_targets",
       "test": "bench_validate_ratchet_second",
       "baseline": "bench_validate_base_ratchet_second",
-      "l2_gas": 3616362,
-      "steps": 26609
+      "l2_gas": 3632742,
+      "steps": 26759
     }
   }
 }

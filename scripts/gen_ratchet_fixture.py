@@ -10,7 +10,23 @@ Slot n is the n-th height-3 subtree of a virtual LMS tree of height 31 under one
 I, so every hash in every slot has a unique tweak: one-time key q = 8 n + j, leaf node
 r = 2^31 + q, slot root node 2^28 + n. All hash inputs are RFC 8554 byte strings with
 BLAKE2s truncated to 16 bytes (NON-STANDARD), WOTS+C with 4-bit digits and digit sum 292.
+
+Key derivation (a wallet rule; the account checks only the epoch order): for epoch e,
+the identifier and the RFC 8554 Appendix A SEED come from the wallet's master secret, the
+chain id and the account address through keyed BLAKE2s:
+
+  I    = u32le(e) || BLAKE2s(key = master, "I" || chain_id || address || u32(e))[0:12]
+  SEED = BLAKE2s(key = master, "S" || chain_id || address || u32(e))
+
+chain_id and address are 32-byte big-endian. The first four bytes of I hold the epoch as
+the little-endian word BLAKE2s reads, which is the top 32 bits of I's felt encoding: the
+value the account compares on rotation. The fixture uses epoch 1 and placeholder chain id
+and address values.
+
+The script also prints, per signature, how many of the 32 chains the verifier completes
+with an odd number of steps: validate gas depends on the signature only through that count.
 """
+import hashlib
 import os
 import struct
 import sys
@@ -27,8 +43,23 @@ SLOT_H = 3
 
 OTS = OtsParams(16, 4, kind="wotsc", s=292, z=0, typecode=0xB2521004)
 hss = Hss("blake2s", 16)
-SEED = bytes(range(100, 132))
-I = bytes.fromhex("a0a1a2a3a4a5a6a7a8a9aaabacadaeaf")
+MASTER = bytes(range(100, 132))
+CHAIN_ID = int.from_bytes(b"SN_SEPOLIA", "big")
+ADDRESS = 0x0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDE
+EPOCH = 1
+
+
+def derive(master, chain_id, address, epoch):
+    """The (I, SEED) of one epoch, from the wallet secret, chain id and account address."""
+    ctx = chain_id.to_bytes(32, "big") + address.to_bytes(32, "big") + u32(epoch)
+    tail = hashlib.blake2s(b"I" + ctx, key=master).digest()[:12]
+    ident = struct.pack("<I", epoch) + tail
+    seed = hashlib.blake2s(b"S" + ctx, key=master).digest()
+    return ident, seed
+
+
+I, SEED = derive(MASTER, CHAIN_ID, ADDRESS, EPOCH)
+assert felt(I) >> 96 == EPOCH
 
 
 def slot_tree(n):
@@ -108,6 +139,16 @@ def unground(n, j, tx_hash, next_root):
     return [felt(next_root), j, felt(C)] + [felt(v) for v in y] + [felt(v) for v in pth]
 
 
+def odd_chains(sig, tx_hash, n):
+    """Chains the verifier completes with an odd number of steps (15 - digit odd)."""
+    j, C = sig[1], sig[2]
+    words = [(C >> (32 * (3 - k))) & 0xFFFFFFFF for k in range(4)]
+    Cb = b"".join(struct.pack("<I", w) for w in words)
+    next_root = b"".join(struct.pack("<I", (sig[0] >> (32 * (3 - k))) & 0xFFFFFFFF) for k in range(4))
+    Q = hss.msg_rep(I, 8 * n + j, Cb, msg_bytes(tx_hash) + next_root)
+    return sum((15 - coef(Q, i, 4)) % 2 for i in range(32))
+
+
 def main():
     _, r0 = slot_tree(0)
     _, r1 = slot_tree(1)
@@ -144,6 +185,11 @@ def main():
     with open(OUT, "w") as f:
         f.write("\n".join(lines) + "\n")
     print({k: len(v) for k, v in fx.items()})
+    print("odd-step chains:", {
+        "sig0": odd_chains(fx["sig0"], m[0], 0),
+        "sig0_bump": odd_chains(fx["sig0_bump"], m[1], 0),
+        "sig1": odd_chains(fx["sig1"], m[2], 1),
+    })
 
 
 if __name__ == "__main__":

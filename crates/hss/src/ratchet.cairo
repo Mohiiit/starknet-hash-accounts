@@ -14,6 +14,16 @@
 //! stored root moves on every accepted transaction, so no key of an old slot is accepted
 //! again; up to 8 signatures (re-signs of one nonce) can be made per slot without reusing a
 //! one-time key.
+//!
+//! Epochs: the top 32 bits of `I` (its first four bytes, read as the little-endian word
+//! BLAKE2s reads) are the epoch. A rotation installs a new `(I, root)` only if the new epoch
+//! is strictly higher ([`check_rotation`]), so an identifier, and with it every one-time key
+//! of an earlier epoch, is never accepted again.
+//!
+//! Retired state: a backup-key transaction sets the slot to [`RETIRED_SLOT`] in validate,
+//! before its execute phase runs the rotation. A retired ratchet accepts no ratchet
+//! signature, and only a retired ratchet can be rotated. So every transaction that uses a
+//! nonce also changes the ratchet state, even when its execute phase reverts.
 
 use crate::lms::{Hash, decode, lms_root, message_words, read_sig};
 use crate::params::{HssParams, Ratchet4};
@@ -24,8 +34,12 @@ pub const SLOT_KEYS: u32 = 8;
 pub const RATCHET_SIG_FELTS: u32 = 38;
 /// 2^31: the leaf offset of the virtual tree.
 const VIRTUAL_LEAVES: u32 = 0x80000000;
-/// Slots available under one identifier (2^28).
+/// Slots under one identifier (2^28). Each accepted signature names the next slot, so the
+/// last slot is only ever named: one identifier signs at most 2^28 - 1 transactions.
 pub const MAX_SLOTS: u32 = 0x10000000;
+/// The slot number of a retired ratchet: above every real slot, so [`validate_ratchet`]
+/// rejects it. Written by the backup-key path of an account; cleared by a rotation.
+pub const RETIRED_SLOT: u32 = 0xFFFFFFFF;
 
 /// The ratchet state: the current slot's root and its slot number.
 #[derive(Copy, Drop, Serde, PartialEq, Debug)]
@@ -54,7 +68,7 @@ pub fn validate_ratchet(
     id: felt252, state: RatchetState, tx_hash: felt252, sig: Span<felt252>,
 ) -> RatchetState {
     assert!(sig.len() == RATCHET_SIG_FELTS, "invalid signature length");
-    assert!(state.slot < MAX_SLOTS - 1, "ratchet exhausted");
+    assert!(state.slot < MAX_SLOTS - 1, "ratchet exhausted or retired");
     let mut sig = sig;
     let next_root_felt = *sig.pop_front().unwrap();
     let next_root: Hash = match decode(next_root_felt) {
@@ -87,4 +101,24 @@ pub fn validate_ratchet(
         None => panic!("invalid signature"),
     }
     RatchetState { root: next_root_felt, slot: state.slot + 1 }
+}
+
+/// The epoch of identifier `id`: its top 32 bits. Panics if `id` is not a 16-byte value
+/// (below 2^128).
+pub fn epoch(id: felt252) -> u32 {
+    match decode(id) {
+        Some(h) => {
+            let [e, _, _, _] = h;
+            e
+        },
+        None => panic!("invalid value encoding"),
+    }
+}
+
+/// Checks a rotation from identifier `current_id` to `(id, root)`: both new values must be
+/// 16-byte values (below 2^128), and the epoch of `id` must be strictly higher than the
+/// epoch of `current_id`. Panics with the reason otherwise.
+pub fn check_rotation(current_id: felt252, id: felt252, root: felt252) {
+    assert!(decode(root).is_some(), "invalid value encoding");
+    assert!(epoch(id) > epoch(current_id), "epoch not increasing");
 }

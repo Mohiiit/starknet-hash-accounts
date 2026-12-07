@@ -3,7 +3,7 @@
 
 use openzeppelin_testing::declare_and_deploy;
 use pqbench_hss::fixtures::ratchet;
-use pqbench_hss::ratchet::RatchetState;
+use pqbench_hss::ratchet::{RETIRED_SLOT, RatchetState};
 use pqbench_slh_dsa::fixtures::blake;
 use pqbench_targets::hss::{IRatchetAccountDispatcher, IRatchetAccountDispatcherTrait};
 use snforge_std::{
@@ -49,6 +49,30 @@ fn backup_sig() -> Array<felt252> {
         sig.append(f);
     }
     sig
+}
+
+/// One epoch step: added to an identifier felt, it raises the epoch (the top 32 bits) by 1.
+const EPOCH_STEP: felt252 = 0x1000000000000000000000000;
+
+/// The single call `rotate_ratchet(id, root)` on the account.
+fn rotate_call_to(account: IRatchetAccountDispatcher, id: felt252, root: felt252) -> Array<Call> {
+    array![
+        Call {
+            to: account.contract_address,
+            selector: selector!("rotate_ratchet"),
+            calldata: array![id, root].span(),
+        },
+    ]
+}
+
+/// A backup-key transaction rotating to `(id, root)`: validate with the backup signature,
+/// then the execute phase's call to `rotate_ratchet` from the account itself.
+fn backup_rotate(account: IRatchetAccountDispatcher, id: felt252, root: felt252) {
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(rotate_call_to(account, id, root));
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+    account.rotate_ratchet(id, root);
 }
 
 fn rotate_call(account: IRatchetAccountDispatcher) -> Array<Call> {
@@ -137,9 +161,91 @@ fn test_ratchet_fee_bump_key_also_valid() {
 fn test_ratchet_rotate_by_self_resets_state() {
     let account = deploy();
     send(account, *ratchet::msgs().at(0), ratchet::sig0());
-    start_cheat_caller_address(account.contract_address, account.contract_address);
-    account.rotate_ratchet(7, 9);
+    backup_rotate(account, ratchet::id() + EPOCH_STEP, 9);
     assert!(account.ratchet_state() == RatchetState { root: 9, slot: 0 });
+}
+
+#[test]
+fn test_ratchet_backup_retires_in_validate() {
+    let account = deploy();
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(rotate_call(account));
+    assert!(account.ratchet_state() == RatchetState { root: 0, slot: RETIRED_SLOT });
+}
+
+/// A backup transaction whose execute phase reverts still used a nonce. Its validate already
+/// retired the ratchet, so the slot it left cannot be signed again under the old key.
+#[test]
+#[should_panic(expected: "ratchet exhausted or retired")]
+fn test_ratchet_rejects_old_slot_after_reverted_rotation() {
+    let account = deploy();
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(rotate_call(account));
+    send(account, *ratchet::msgs().at(0), ratchet::sig0());
+}
+
+#[test]
+#[should_panic(expected: "rotation needs a backup signature")]
+fn test_ratchet_key_cannot_rotate() {
+    let account = deploy();
+    let calls = rotate_call_to(account, ratchet::id() + EPOCH_STEP, 9);
+    start_cheat_transaction_hash_global(*ratchet::msgs().at(0));
+    start_cheat_signature_global(ratchet::sig0().span());
+    account.validate(calls);
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+    account.rotate_ratchet(ratchet::id() + EPOCH_STEP, 9);
+}
+
+#[test]
+#[should_panic(expected: "rotation needs a backup signature")]
+fn test_ratchet_rotate_rejects_live_state() {
+    let account = deploy();
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+    account.rotate_ratchet(ratchet::id() + EPOCH_STEP, 9);
+}
+
+#[test]
+#[should_panic(expected: "epoch not increasing")]
+fn test_ratchet_rotate_rejects_same_epoch() {
+    let account = deploy();
+    backup_rotate(account, ratchet::id() + 1, 9);
+}
+
+#[test]
+#[should_panic(expected: "epoch not increasing")]
+fn test_ratchet_rotate_rejects_old_epoch() {
+    let account = deploy();
+    backup_rotate(account, ratchet::id() - EPOCH_STEP, 9);
+}
+
+#[test]
+#[should_panic(expected: "invalid value encoding")]
+fn test_ratchet_rotate_rejects_id_above_2_128() {
+    let account = deploy();
+    backup_rotate(account, 0x100000000000000000000000000000000 + ratchet::id(), 9);
+}
+
+#[test]
+#[should_panic(expected: "invalid value encoding")]
+fn test_ratchet_rotate_rejects_root_above_2_128() {
+    let account = deploy();
+    backup_rotate(account, ratchet::id() + EPOCH_STEP, 0x100000000000000000000000000000000);
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_ratchet_rejects_previous_epoch_key_after_rotation() {
+    let account = deploy();
+    backup_rotate(account, ratchet::id() + EPOCH_STEP, *ratchet::roots().at(0));
+    send(account, *ratchet::msgs().at(0), ratchet::sig0());
+}
+
+#[test]
+#[should_panic(expected: "invalid value encoding")]
+fn test_ratchet_constructor_rejects_id_above_2_128() {
+    deploy_with(0x100000000000000000000000000000000 + ratchet::id(), *ratchet::roots().at(0));
 }
 
 #[test]
@@ -378,9 +484,8 @@ fn test_ratchet_rejects_wrong_root() {
 
 #[test]
 fn test_ratchet_accepts_signature_under_rotated_key() {
-    let account = deploy_with(ratchet::id() + 1, *ratchet::roots().at(1));
-    start_cheat_caller_address(account.contract_address, account.contract_address);
-    account.rotate_ratchet(ratchet::id(), *ratchet::roots().at(0));
+    let account = deploy_with(ratchet::id() - EPOCH_STEP, *ratchet::roots().at(1));
+    backup_rotate(account, ratchet::id(), *ratchet::roots().at(0));
     send(account, *ratchet::msgs().at(0), ratchet::sig0());
     assert!(account.ratchet_state() == RatchetState { root: *ratchet::roots().at(1), slot: 1 });
 }
