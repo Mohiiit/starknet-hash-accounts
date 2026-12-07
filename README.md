@@ -2,15 +2,22 @@
 
 This is a research fork of OpenZeppelin's [cairo-pq-verifiers](https://github.com/OpenZeppelin/cairo-pq-verifiers). It adds hash-based signature verifiers and accounts and measures them with the same paired harness that the upstream repo uses for Falcon-512. It is experimental and unaudited, and it is not a StarkWare or OpenZeppelin product. It was built through autoresearch with AI agents and checked by separate agent reviews. No cryptographer has reviewed it yet.
 
+## Headline
+
+- **Ratchet account: 3.63M L2 gas to validate.** It is a stateful hash-based account (BLAKE2s, WOTS+C) with a 38-felt signature. That is 3.8 times less than the cheapest Falcon-512 account in this repo, and 6.6 times less than the [falcon.provably.fast](https://falcon.provably.fast) contest record for Falcon-512 with standard SHAKE (24,045,594, verify only).
+- **Fully standard account: at most 22.26M.** The [ground ratchet](#the-ground-ratchet-fully-standard) uses only NIST SP 800-208 LMS parameter sets (SHAKE256/192), and its signatures are plain RFC 8554 signatures that the independent pyhsslms library verifies. Every signature the account accepts validates for at most 22,255,486 L2 gas, 7.4% below that contest record.
+- **A deployable wallet.** [`pq-accounts`](pq-accounts) has the ratchet as a SNIP-6 account (`ratchet-blake2s`), with a stateful signer, the SLH-DSA backup key for restores, and an MCP server locked to it. On a local devnet an AI agent with only those tools deployed it, paid, rotated with the backup key and paid again.
+
 ## Results
 
-All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py`. The validation cap is 100,000,000 L2 gas. Felts are what the account receives on chain; bytes are each scheme's own wire encoding.
+All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py` and pinned in `efficiency_baseline.json`. The validation cap is 100,000,000 L2 gas. Felts are what the account receives on chain; bytes are each scheme's own wire encoding.
 
 | Account | Validate L2 gas | Signature felts | Signature bytes | Public key | Basis |
 |---|--:|--:|--:|--:|---|
 | **Ratchet** (one WOTS+C key per transaction, next slot root held by the account) | **3,627,282** measured; 3,578,142 to 3,665,502 across signatures | 38 | 604 B | 2 felts | RFC 8554 / SP 800-208 layout, with BLAKE2s, n=16 and WOTS+C |
 | HSS with the verified bottom key cached in the account | 3,594,232, plus 7,232,580 for the switch every 64 transactions | 41 | 636 B | 2 felts | same |
-| **Standard ratchet** ([`lms`](crates/lms): one LMS_SHAKE_M24_H5 key pair per slot, LMOTS_SHAKE_N24_W1) | 28,660,814 measured; 12.5M to 50.3M across all possible signatures, mean 30.8M | 211 | 4,996 B | 2 felts | NIST SP 800-208 parameter sets, unchanged |
+| **Ground ratchet** ([`ground.cairo`](crates/lms/src/ground.cairo): standard ratchet, signer-chosen message counter, 65-step cap) | **21,669,715** measured; at most 22,255,486 for any signature the account accepts | 213 | 5,004 B | 2 felts | NIST SP 800-208 parameter sets, unchanged |
+| Standard ratchet ([`lms`](crates/lms): one LMS_SHAKE_M24_H5 key pair per slot, LMOTS_SHAKE_N24_W1) | 28,569,164 measured; 12.5M to 50.2M across all possible signatures, mean 30.8M | 211 | 4,996 B | 2 felts | NIST SP 800-208 parameter sets, unchanged |
 | Falcon-512, Poseidon hash-to-point (upstream) | 13,615,909 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
 | Falcon-512, BLAKE2s hint (upstream) | 14,380,100 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
 | Falcon-512, BLAKE2s direct (upstream) | 24,525,310 | 31 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
@@ -24,8 +31,8 @@ All figures are L2 gas inside an account's `__validate__`, from `scripts/run_ben
 The standard SHA-2 SLH-DSA cannot fit under the cap. Almost all of its cost is the price of Starknet's `sha256_process_block` syscall.
 
 How to read the ratchet and HSS rows:
-- **They include a storage write.** The ratchet and HSS figures include the one storage write their `validate` makes (the ratchet's next root and slot, or HSS's leaf index). The Falcon and SLH-DSA accounts write nothing in `validate`. Each such write is also one more storage diff per transaction, which is paid in L1 data gas and is not in these figures.
-- **The ratchet's cost depends on the signature.** It varies only with how many of the 32 chains the verifier completes with an odd number of steps. The measured fixture has 14. The band runs from 3,578,142 L2 gas (32 odd chains) to 3,665,502 (none). The band edges are derived from the measured cost of 2,730 L2 gas per odd chain; they are not measured signatures. At the top of the band, the ratchet uses 3.7 times less validate gas than the cheapest Falcon-512 account.
+- **They include a storage write.** The ratchet, ground ratchet and HSS figures include the one storage write their `validate` makes (the next root and slot, or HSS's leaf index). The Falcon and SLH-DSA accounts write nothing in `validate`. Each such write is also one more storage diff per transaction, which is paid in L1 data gas and is not in these figures.
+- **The ratchet's cost depends on the signature.** It varies only with how many of the 32 chains the verifier completes with an odd number of steps. The measured fixture has 14. The band runs from 3,578,142 L2 gas (32 odd chains) to 3,665,502 (none). The band edges are derived from the measured cost of 2,730 L2 gas per odd chain; they are not measured signatures.
 - **Felts and bytes differ.** On chain the ratchet signature is 38 felts, against 60 for Falcon-512 with a hint and 31 for Falcon-512 BLAKE2s direct, which sends no hint. The byte column compares wire encodings: the RFC 8554 encoding with typecodes plus the 16-byte next root for the ratchet, and the 666-byte Falcon-512 signature.
 
 ## The ratchet account
@@ -40,20 +47,41 @@ How to read the ratchet and HSS rows:
 
 The state rules for a signing device and the one-time-key security argument, with its assumptions and limits, are in [crates/hss/README.md](crates/hss/README.md).
 
+## The ground ratchet (fully standard)
+
+The [`lms`](crates/lms) crate verifies LMS with the NIST SP 800-208 SHAKE256/192 parameter sets over Starknet's keccak syscall, with RFC 8554 byte strings and checksum unchanged. The ground ratchet ([`crates/lms/src/ground.cairo`](crates/lms/src/ground.cairo)) is its W1 ratchet (one LMS_SHAKE_M24_H5 + LMOTS_SHAKE_N24_W1 key pair per slot) with three changes outside the signature.
+
+- **A message counter.** The signed message ends with 8 bytes `G` that the signer picks. A W1 verifier runs one chain step per zero bit of the message representative `Q` and of its checksum, so the signer tries `G = 0, 1, 2, ...` and signs once, with the one-time key, a message whose `Q` needs few steps. The randomizer `C` stays one random draw, which SP 800-208 §6.1 asks for. The grind hashes only public values, but it needs `C` first, so it runs inside the signing device.
+- **A cap.** The account counts the chain steps before running any and rejects a signature above a cap set at deployment. So no signature, valid or not, costs more than the cap's price.
+- **A lane-aligned layout.** The 4,800 bytes of chain values travel in the lane alignment of the hash the account computes over them, so a revealed chain end needs no shifting.
+
+Gas is exactly linear in chain steps: 195,257 L2 gas per step plus 9,563,781. The cap trades signer work for gas. Tries are SHAKE calls; the time is pure Python with OpenSSL SHAKE on an M4 Pro laptop.
+
+| Cap (chain steps) | Most L2 gas any signature costs | Mean tries | Mean time |
+|--:|--:|--:|--:|
+| 65 (as tested) | 22,255,486 | 916k | 1.25 s |
+| 72 | 23,622,285 | 58k | 0.08 s |
+| 74 | 24,012,799 | 16.8k | 0.02 s |
+| 82 | 25,574,855 | 118 | instant |
+
+The signature is 213 felts against Falcon's 60, which adds about 0.78M of calldata gas outside `validate`. Signer speeds on phones and hardware wallets have not been measured. A slower signer picks a higher cap.
+
 ## Tests and reference code
 
-- **LMS/HSS reference.** `scripts/hss_ref.py` reproduces the RFC 8554 Appendix F test vectors byte for byte with SHA-256, and then swaps in BLAKE2s.
+- **LMS/HSS reference.** `scripts/hss_ref.py` reproduces the RFC 8554 Appendix F test vectors byte for byte with SHA-256, and then swaps in BLAKE2s or SHAKE256/192.
+- **Standard LMS checks.** `scripts/lms_vectors.py` runs RFC 9858 Appendix A and the NIST ACVP LMS samples (87 of 87). `scripts/lms_crosscheck.py` and `scripts/ground_crosscheck.py` check against pyhsslms 2.0.1 (`pip install pyhsslms==2.0.1`). The second rebuilds every ground-ratchet signature from the exact felts the account receives.
 - **SLH-DSA reference.** The code in [reference/slh_dsa/](reference/slh_dsa/) passes the NIST ACVP SLH-DSA vectors for SHA2-128s and SHA2-128f, and the SP 800-230 SHA2-128-24 sigVer vectors. Run `fetch_acvp.sh` first; it downloads the two large vector files, which are not committed.
-- **Cairo tests.** They cover genuine signatures and the rejection of changed signature fields, wrong messages, wrong keys, reused or out-of-slot keys, the WOTS+C digit-sum check, misuse of the backup key (other calls, other targets, extra calls), rotation by the one-time keys, rotation to an old epoch or to values of 2^128 or more, and keys of an earlier epoch after a rotation. Run them with `make test`, and the benchmarks with `python3 scripts/run_bench.py`.
+- **Cairo tests.** They cover genuine signatures and the rejection of changed signature fields, wrong messages, wrong keys, reused or out-of-slot keys, the WOTS+C digit-sum check, the ground ratchet's cap, misuse of the backup key (other calls, other targets, extra calls), rotation by the one-time keys, rotation to an old epoch or to values of 2^128 or more, and keys of an earlier epoch after a rotation. Run them with `make test`, the wallet contracts' tests with `snforge test` in `pq-accounts/contracts`, and the benchmarks with `python3 scripts/run_bench.py`.
 
 ## Not yet done
 
-- **Standards.** BLAKE2s at n=16 and the WOTS+C encoding are outside SP 800-208, and the SLH-DSA BLAKE2s and Poseidon variants are outside FIPS 205. A cryptographer has to review them.
-- **Accounts.** The ratchet and HSS contracts are benchmark accounts. They are not full SNIP-6 accounts and have no off-chain signature check.
-- **Device signing.** There is no hardware-wallet app, and no device signing times have been measured.
+- **Standards.** BLAKE2s at n=16 and the WOTS+C encoding are outside SP 800-208, and the SLH-DSA BLAKE2s and Poseidon variants are outside FIPS 205. The ground ratchet's message counter is our reading of SP 800-208 §6.1. A cryptographer has to review all of them.
+- **Accounts.** The BLAKE2s ratchet is a deployable SNIP-6 account in `pq-accounts`. The HSS and standard LMS contracts are benchmark accounts with no backup key, rotation or off-chain signature check.
+- **Seeds.** SP 800-208 §8.1 does not allow exporting a stateful private key, so a seed backup sits outside it for any stateful scheme.
+- **Device signing.** There is no hardware-wallet app, and no device signing times have been measured. The ratchet signer trusts the transaction hash its host computes.
 - **Scope.** This work covers the signature check an account runs.
 
-Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554 and NIST SP 800-208 for LMS/HSS, Kudinov, Hülsing, Ronen and Yogev for SPHINCS+C/WOTS+C, Blockstream's SHRINCS for the stateful-plus-fallback design, and nconsigny's SPHINCS- for an external SHA2-128-24 test vector.
+Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554, RFC 9858 and NIST SP 800-208 for LMS/HSS, Kudinov, Hülsing, Ronen and Yogev for SPHINCS+C/WOTS+C, Blockstream's SHRINCS for the stateful-plus-fallback design, R. Housley's pyhsslms for an independent LMS check, and nconsigny's SPHINCS- for an external SHA2-128-24 test vector.
 
 ---
 
