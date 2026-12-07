@@ -28,6 +28,7 @@ use corelib_imports::bounded_int::{
 };
 use corelib_imports::integer::{U128sFromFelt252Result, u128s_from_felt252};
 use starknet::SyscallResultTrait;
+use crate::params::SlhParams;
 
 /// A 16-byte hash value as four `u32` words in the backend's native word order.
 pub type Hash = [u32; 4];
@@ -71,11 +72,12 @@ pub trait TweakableHash<T> {
     fn chain(
         ctx: @Self::Ctx, base: @Self::Base, chain: u32, v: Self::Value, start: u32, end: u32,
     ) -> Self::Value;
-    /// An integer whose low `8m` bits are the `m` bytes of `H_msg(R, PK.seed, PK.root, msg)`
-    /// read big-endian. Higher bits, if any, are not part of the digest and are never read.
-    fn h_msg(
-        r: Self::Value, pk_seed: Self::Value, pk_root: Self::Value, msg: @Self::Msg, m: u32,
-    ) -> u256;
+    /// `H_msg(R, PK.seed, PK.root, msg)` split as `(md, tail)`: the low `8 * MD_BYTES` bits
+    /// of `md` are the first `MD_BYTES` digest bytes and the low `8 * TAIL_BYTES` bits of
+    /// `tail` are the remaining bytes, each read big-endian. Higher bits are never read.
+    fn h_msg<P, +SlhParams<P>>(
+        r: Self::Value, pk_seed: Self::Value, pk_root: Self::Value, msg: @Self::Msg,
+    ) -> (u256, u128);
     /// The 16 bytes a WOTS+ key signs for node `v`, as a big-endian integer.
     fn wots_msg(v: Self::Value) -> u128;
     /// Whether two values are equal.
@@ -90,11 +92,12 @@ trait ByteHash<T> {
     fn append_bytes(words: Span<u32>, ref out: Array<u8>);
 }
 
-/// `H_msg` for the byte backends: the first `m` bytes of
-/// `MGF1(R || PK.seed || Hash(R || PK.seed || PK.root || M), m)` (one MGF1 block, m <= 32).
+/// `H_msg` for the byte backends: `MGF1(R || PK.seed || Hash(R || PK.seed || PK.root || M), m)`
+/// split into the first `md_bytes` bytes (at most 31) and the next `tail_bytes` bytes (at
+/// most 16), each as a big-endian integer.
 fn byte_h_msg<T, +ByteHash<T>>(
-    r: Hash, pk_seed: Hash, pk_root: Hash, msg: Span<u8>, m: u32,
-) -> u256 {
+    r: Hash, pk_seed: Hash, pk_root: Hash, msg: Span<u8>, md_bytes: u32, tail_bytes: u32,
+) -> (u256, u128) {
     let mut buf: Array<u8> = array![];
     ByteHash::<T>::append_bytes(r.span(), ref buf);
     ByteHash::<T>::append_bytes(pk_seed.span(), ref buf);
@@ -107,22 +110,38 @@ fn byte_h_msg<T, +ByteHash<T>>(
     ByteHash::<T>::append_bytes(r.span(), ref seed);
     ByteHash::<T>::append_bytes(pk_seed.span(), ref seed);
     ByteHash::<T>::append_bytes(inner.span(), ref seed);
-    seed.append(0);
-    seed.append(0);
-    seed.append(0);
-    seed.append(0);
-    let out = ByteHash::<T>::hash_bytes(seed.span());
+    let seed = seed.span();
+    // MGF1: Hash(seed || counter) for counter = 0, 1, ... until m bytes.
+    let m = md_bytes + tail_bytes;
     let mut full: Array<u8> = array![];
-    ByteHash::<T>::append_bytes(out.span(), ref full);
-    // m <= 31 bytes fit a felt, so the digest is accumulated as a felt.
-    let mut acc: felt252 = 0;
+    let mut counter: u8 = 0;
+    while full.len() < m {
+        let mut block: Array<u8> = array![];
+        for b in seed {
+            block.append(*b);
+        }
+        block.append(0);
+        block.append(0);
+        block.append(0);
+        block.append(counter);
+        let out = ByteHash::<T>::hash_bytes(block.span());
+        ByteHash::<T>::append_bytes(out.span(), ref full);
+        counter += 1;
+    }
     let mut s = full.span();
+    let mut md: felt252 = 0;
     let mut i: u32 = 0;
-    while i != m {
-        acc = acc * 256 + (*s.pop_front().unwrap()).into();
+    while i != md_bytes {
+        md = md * 256 + (*s.pop_front().unwrap()).into();
         i += 1;
     }
-    acc.into()
+    let mut tail: u128 = 0;
+    let mut j: u32 = 0;
+    while j != tail_bytes {
+        tail = tail * 256 + (*s.pop_front().unwrap()).into();
+        j += 1;
+    }
+    (md.into(), tail)
 }
 
 /// The 32-byte message `0x00 || 0x00 || M` of the FIPS 205 pure interface with an empty
@@ -474,8 +493,12 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         v
     }
 
-    fn h_msg(r: Hash, pk_seed: Hash, pk_root: Hash, msg: @Span<u8>, m: u32) -> u256 {
-        byte_h_msg::<Sha2Backend>(r, pk_seed, pk_root, *msg, m)
+    fn h_msg<P, +SlhParams<P>>(
+        r: Hash, pk_seed: Hash, pk_root: Hash, msg: @Span<u8>,
+    ) -> (u256, u128) {
+        byte_h_msg::<
+            Sha2Backend,
+        >(r, pk_seed, pk_root, *msg, SlhParams::<P>::MD_BYTES, SlhParams::<P>::TAIL_BYTES)
     }
 
     fn wots_msg(v: Hash) -> u128 {
@@ -753,8 +776,12 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         v
     }
 
-    fn h_msg(r: Hash, pk_seed: Hash, pk_root: Hash, msg: @Span<u8>, m: u32) -> u256 {
-        byte_h_msg::<Blake2sBackend>(r, pk_seed, pk_root, *msg, m)
+    fn h_msg<P, +SlhParams<P>>(
+        r: Hash, pk_seed: Hash, pk_root: Hash, msg: @Span<u8>,
+    ) -> (u256, u128) {
+        byte_h_msg::<
+            Blake2sBackend,
+        >(r, pk_seed, pk_root, *msg, SlhParams::<P>::MD_BYTES, SlhParams::<P>::TAIL_BYTES)
     }
 
     fn wots_msg(v: Hash) -> u128 {

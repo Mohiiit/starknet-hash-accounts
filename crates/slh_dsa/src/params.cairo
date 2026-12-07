@@ -3,6 +3,8 @@
 //!
 //! - [`Fips128s`]: FIPS 205 SLH-DSA-*-128s (n = 16, h = 63, d = 7, h' = 9, a = 12, k = 14,
 //!   lg_w = 4, m = 30). Up to 2^64 signatures per key.
+//! - [`Fips128f`]: FIPS 205 SLH-DSA-*-128f (n = 16, h = 66, d = 22, h' = 3, a = 6, k = 33,
+//!   lg_w = 4, m = 34). Up to 2^64 signatures per key.
 //! - [`Sp800230Cat1`]: NIST SP 800-230 ipd SLH-DSA-*-128-24 (n = 16, h = 22, d = 1,
 //!   h' = 22, a = 24, k = 6, lg_w = 2, m = 21). At most 2^24 signatures per key; the
 //!   signer must never exceed that limit.
@@ -31,17 +33,27 @@ pub trait SlhParams<P> {
     const LEN2: u32;
     /// Digest bytes from H_msg.
     const M: u32;
+    /// Digest bytes that carry the FORS message md: ceil(k * a / 8).
+    const MD_BYTES: u32;
+    /// The digest bytes after md (idx_tree bytes, then idx_leaf bytes).
+    const TAIL_BYTES: u32;
+    /// 2^(8 * TAIL_BYTES).
+    const TAIL_POW: u256;
+    /// 2^(8 * MD_BYTES - k * a): md's unused low bits.
+    const MD_UNUSED_POW: u256;
     /// 2^(8 * ceil(h' / 8)): the idx_leaf bytes at the end of the digest.
-    const LEAF_BYTES_POW: u256;
-    /// 2^(8 * ceil((h - h') / 8)): the idx_tree bytes before them.
-    const TREE_BYTES_POW: u256;
+    const LEAF_BYTES_POW: u128;
     /// 2^(h - h').
-    const POW_TREE: u64;
+    const POW_TREE: u128;
 }
 
 /// FIPS 205 128s parameters.
 #[derive(Copy, Drop)]
 pub struct Fips128s {}
+
+/// FIPS 205 128f parameters.
+#[derive(Copy, Drop)]
+pub struct Fips128f {}
 
 /// NIST SP 800-230 ipd category 1 parameters (SLH-DSA-*-128-24).
 #[derive(Copy, Drop)]
@@ -59,9 +71,32 @@ pub impl Fips128sParams of SlhParams<Fips128s> {
     const LEN1: u32 = 32;
     const LEN2: u32 = 3;
     const M: u32 = 30;
-    const LEAF_BYTES_POW: u256 = 0x10000;
-    const TREE_BYTES_POW: u256 = 0x100000000000000;
-    const POW_TREE: u64 = 0x40000000000000;
+    const MD_BYTES: u32 = 21;
+    const TAIL_BYTES: u32 = 9;
+    const TAIL_POW: u256 = 0x1000000000000000000;
+    const MD_UNUSED_POW: u256 = 1;
+    const LEAF_BYTES_POW: u128 = 0x10000;
+    const POW_TREE: u128 = 0x40000000000000;
+}
+
+pub impl Fips128fParams of SlhParams<Fips128f> {
+    const SIG_FELTS: u32 = 1068;
+    const D: u32 = 22;
+    const HP: u32 = 3;
+    const POW_HP: u64 = 0x8;
+    const A: u32 = 6;
+    const POW_A: u32 = 0x40;
+    const K: u32 = 33;
+    const W: u32 = 16;
+    const LEN1: u32 = 32;
+    const LEN2: u32 = 3;
+    const M: u32 = 34;
+    const MD_BYTES: u32 = 25;
+    const TAIL_BYTES: u32 = 9;
+    const TAIL_POW: u256 = 0x1000000000000000000;
+    const MD_UNUSED_POW: u256 = 4;
+    const LEAF_BYTES_POW: u128 = 0x100;
+    const POW_TREE: u128 = 0x8000000000000000;
 }
 
 pub impl Sp800230Cat1Params of SlhParams<Sp800230Cat1> {
@@ -76,9 +111,12 @@ pub impl Sp800230Cat1Params of SlhParams<Sp800230Cat1> {
     const LEN1: u32 = 64;
     const LEN2: u32 = 4;
     const M: u32 = 21;
-    const LEAF_BYTES_POW: u256 = 0x1000000;
-    const TREE_BYTES_POW: u256 = 1;
-    const POW_TREE: u64 = 1;
+    const MD_BYTES: u32 = 18;
+    const TAIL_BYTES: u32 = 3;
+    const TAIL_POW: u256 = 0x1000000;
+    const MD_UNUSED_POW: u256 = 1;
+    const LEAF_BYTES_POW: u128 = 0x1000000;
+    const POW_TREE: u128 = 1;
 }
 
 /// The SP 800-230 limit on signatures per key.

@@ -32,6 +32,7 @@
 use core::poseidon::{hades_permutation, poseidon_hash_span};
 use corelib_imports::integer::{U128sFromFelt252Result, u128s_from_felt252};
 use crate::hash::TweakableHash;
+use crate::params::SlhParams;
 
 /// Marker for the felt-native Poseidon backend.
 #[derive(Copy, Drop)]
@@ -131,9 +132,13 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
         v
     }
 
-    fn h_msg(r: felt252, pk_seed: felt252, pk_root: felt252, msg: @felt252, m: u32) -> u256 {
-        // The digest is the low 8m bits; the caller reads only those.
-        poseidon_hash_span([TAG_H_MSG, r, pk_seed, pk_root, *msg].span()).into()
+    fn h_msg<P, +SlhParams<P>>(
+        r: felt252, pk_seed: felt252, pk_root: felt252, msg: @felt252,
+    ) -> (u256, u128) {
+        // The digest is the low 8m bits of the hash; the caller reads only those.
+        let y: u256 = poseidon_hash_span([TAG_H_MSG, r, pk_seed, pk_root, *msg].span()).into();
+        let (md, tail) = DivRem::div_rem(y, SlhParams::<P>::TAIL_POW.try_into().unwrap());
+        (md, tail.low)
     }
 
     fn wots_msg(v: felt252) -> u128 {

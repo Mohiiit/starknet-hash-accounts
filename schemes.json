@@ -185,6 +185,25 @@
       "offchain_prep": "none"
     },
     {
+      "key": "slh_dsa_blake2s_128f",
+      "label": "SLH-DSA-128f BLAKE2s (non-standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_blake2s_128f",
+      "baseline_test": "bench_baseline_slh_dsa_blake2s_128f",
+      "validate_test": "bench_validate_slh_dsa_blake2s_128f",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_blake2s_128f",
+      "contract": "SlhDsaBlake2s128fAccount",
+      "standardized": "non-standard: FIPS 205 128f construction with BLAKE2s in place of SHA-256",
+      "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
+      "notes": "Same bytes hashed as SHA2-128f; hash swapped. 17088-byte signature. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "n/a (non-standard hash; FIPS 205 128f parameters)",
+      "sig_felts": 1068,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none"
+    },
+    {
       "key": "slh_dsa_poseidon_128s",
       "label": "SLH-DSA-128s Poseidon felt-native (non-standard)",
       "package": "pqbench_slh_dsa",

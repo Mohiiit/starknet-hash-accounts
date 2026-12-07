@@ -1,10 +1,10 @@
-//! In-`__validate__` benchmark scenario for the SLH-DSA-128s accounts (paired-test
+//! In-`__validate__` benchmark scenario for the SLH-DSA accounts (paired-test
 //! subtraction, same method as `validate.cairo`). The signature array is built exactly once
 //! in both the measured and the baseline test.
 
 use openzeppelin_testing::declare_and_deploy;
 use pqbench_slh_dsa::fixtures::{
-    blake, blake_128_24, poseidon_128_24, poseidon_128s, sha2, sha2_128_24,
+    blake, blake_128_24, blake_128f, poseidon_128_24, poseidon_128s, sha2, sha2_128_24,
 };
 use pqbench_targets::{IValidateBenchDispatcher, IValidateBenchDispatcherTrait};
 use snforge_std::{
@@ -246,6 +246,37 @@ fn test_validate_slh_dsa_poseidon_128_24_refuses_nonce_2_pow_24() {
     start_cheat_transaction_hash_global(poseidon_128_24::msg());
     start_cheat_signature_global(poseidon_128_24::signature().span());
     start_cheat_nonce_global(0x1000000);
+    let dispatcher = IValidateBenchDispatcher { contract_address: address };
+    dispatcher.validate();
+}
+
+#[test]
+fn bench_validate_base_slh_dsa_blake2s_128f() {
+    let address = declare_and_deploy("SlhDsaBlake2s128fAccount", blake_128f::public_key());
+    let signature = blake_128f::signature();
+    start_cheat_transaction_hash_global(blake_128f::msg());
+    start_cheat_signature_global(signature.span());
+    let _dispatcher = IValidateBenchDispatcher { contract_address: address };
+    assert!(signature.len() == 1068);
+}
+
+#[test]
+fn bench_validate_slh_dsa_blake2s_128f() {
+    let address = declare_and_deploy("SlhDsaBlake2s128fAccount", blake_128f::public_key());
+    let signature = blake_128f::signature();
+    start_cheat_transaction_hash_global(blake_128f::msg());
+    start_cheat_signature_global(signature.span());
+    let dispatcher = IValidateBenchDispatcher { contract_address: address };
+    let result = dispatcher.validate();
+    assert!(result == starknet::VALIDATED);
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_validate_slh_dsa_blake2s_128f_rejects_tampered_tx_hash() {
+    let address = declare_and_deploy("SlhDsaBlake2s128fAccount", blake_128f::public_key());
+    start_cheat_transaction_hash_global(blake_128f::msg() + 1);
+    start_cheat_signature_global(blake_128f::signature().span());
     let dispatcher = IValidateBenchDispatcher { contract_address: address };
     dispatcher.validate();
 }

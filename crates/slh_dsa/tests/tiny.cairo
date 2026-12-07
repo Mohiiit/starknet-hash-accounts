@@ -1,5 +1,5 @@
-//! Benchmark scenarios and correctness gate for the Poseidon backend and the NIST
-//! SP 800-230 category 1 parameter set (SLH-DSA-*-128-24).
+//! Benchmark scenarios and correctness gate for the Poseidon backend, the FIPS 205 128f
+//! parameter set and the NIST SP 800-230 category 1 parameter set (SLH-DSA-*-128-24).
 //!
 //! Paired-test subtraction: `bench_verify_*` and `bench_baseline_*` build identical inputs;
 //! only the former calls `verify`.
@@ -12,15 +12,15 @@
 use core::poseidon::{hades_permutation, poseidon_hash_span};
 use pqbench_interface::PqSignatureVerifier;
 use pqbench_slh_dsa::fixtures::{
-    blake, blake_128_24, blake_128_24_hi, ext_sha2_128_24, poseidon_128_24, poseidon_128_24_hi,
-    poseidon_128s, sha2, sha2_128_24,
+    blake, blake_128_24, blake_128_24_hi, blake_128f, ext_sha2_128_24, nist_128f, poseidon_128_24,
+    poseidon_128_24_hi, poseidon_128s, sha2, sha2_128_24,
 };
 use pqbench_slh_dsa::hash::Sha2Backend;
-use pqbench_slh_dsa::params::{Sp800230Cat1, within_signature_budget};
+use pqbench_slh_dsa::params::{Fips128f, Sp800230Cat1, within_signature_budget};
 use pqbench_slh_dsa::verify::verify_internal;
 use pqbench_slh_dsa::{
-    SlhDsaBlake2s128_24Verifier, SlhDsaPoseidon128_24Verifier, SlhDsaPoseidon128sVerifier,
-    SlhDsaSha2128_24Verifier,
+    SlhDsaBlake2s128_24Verifier, SlhDsaBlake2s128fVerifier, SlhDsaPoseidon128_24Verifier,
+    SlhDsaPoseidon128sVerifier, SlhDsaSha2128_24Verifier,
 };
 
 /// Verifies with `V` and panics with "invalid signature" on failure, as an account does.
@@ -636,4 +636,175 @@ fn test_external_sha2_128_24_kat_rejects_tampering() {
     let msg = ext_sha2_128_24::msg();
     let flipped = flip_bit(sig.span(), 200, 3);
     assert!(!verify_internal::<Sp800230Cat1, Sha2Backend>(msg.span(), pk.span(), flipped.span()));
+}
+
+/// One Poseidon WOTS+ chain with 15 steps against one with 0 steps: the cost of a chain step.
+#[test]
+fn slope_poseidon_chain_15_steps() {
+    let v = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::poseidon::PoseidonBackend,
+    >::chain(@0x1234, @0x5678, 3, poseidon_128s::msg(), 0, 15);
+    assert!(v != 0);
+}
+
+#[test]
+fn slope_poseidon_chain_0_steps() {
+    let v = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::poseidon::PoseidonBackend,
+    >::chain(@0x1234, @0x5678, 3, poseidon_128s::msg(), 15, 15);
+    assert!(v != 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// blake2s_128f
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn bench_baseline_slh_dsa_blake2s_128f() {
+    let pk = blake_128f::public_key();
+    let sig = blake_128f::signature();
+    assert!(pk.len() == 2 && sig.len() == 1068);
+}
+
+#[test]
+fn bench_verify_slh_dsa_blake2s_128f() {
+    let pk = blake_128f::public_key();
+    let sig = blake_128f::signature();
+    let valid = SlhDsaBlake2s128fVerifier::verify(blake_128f::msg(), pk.span(), sig.span());
+    assert!(valid);
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_r() {
+    let sig = flip_bit(blake_128f::signature().span(), 0, 0);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_fors_secret() {
+    let sig = flip_bit(blake_128f::signature().span(), 1, 3);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_fors_auth() {
+    let sig = flip_bit(blake_128f::signature().span(), 100, 127);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_wots_layer0() {
+    let sig = flip_bit(blake_128f::signature().span(), 240, 64);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_xmss_auth_layer0() {
+    let sig = flip_bit(blake_128f::signature().span(), 268, 9);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_wots_layer21() {
+    let sig = flip_bit(blake_128f::signature().span(), 1040, 31);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_xmss_auth_layer21() {
+    let sig = flip_bit(blake_128f::signature().span(), 1067, 1);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake_128f::public_key().span(), sig.span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_tampered_message() {
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg() + 1, blake_128f::public_key().span(), blake_128f::signature().span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_pk_root() {
+    let pk = flip_bit(blake_128f::public_key().span(), 1, 0);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), pk.span(), blake_128f::signature().span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_flipped_pk_seed() {
+    let pk = flip_bit(blake_128f::public_key().span(), 0, 77);
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), pk.span(), blake_128f::signature().span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_other_key() {
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(blake_128f::msg(), blake::public_key().span(), blake_128f::signature().span());
+}
+
+#[test]
+#[should_panic(expected: "invalid signature")]
+fn test_blake2s_128f_rejects_short_signature() {
+    check::<
+        SlhDsaBlake2s128fVerifier,
+    >(
+        blake_128f::msg(),
+        blake_128f::public_key().span(),
+        blake_128f::signature().span().slice(0, 1067),
+    );
+}
+
+/// Genuine NIST ACVP SLH-DSA-SHA2-128f vectors through the same generic code (SHA-256
+/// backend, internal interface): exercises the two-block MGF1 and the unused md bits of 128f.
+#[test]
+fn test_nist_acvp_sha2_128f_valid_verifies() {
+    let msg = nist_128f::msg_valid();
+    assert!(
+        verify_internal::<
+            Fips128f, Sha2Backend,
+        >(msg.span(), nist_128f::public_key_valid().span(), nist_128f::signature_valid().span()),
+    );
+}
+
+#[test]
+fn test_nist_acvp_sha2_128f_modified_sigfors_rejected() {
+    let msg = nist_128f::msg_invalid();
+    assert!(
+        !verify_internal::<
+            Fips128f, Sha2Backend,
+        >(
+            msg.span(),
+            nist_128f::public_key_invalid().span(),
+            nist_128f::signature_invalid().span(),
+        ),
+    );
 }

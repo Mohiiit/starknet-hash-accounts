@@ -82,12 +82,16 @@ fn verify_inner<
     let pk_root = H::decode(*public_key.at(1))?;
     let r = H::decode(*sig.pop_front()?)?;
 
-    // digest = md || idx_tree bytes || idx_leaf bytes, as one big-endian integer.
-    let digest = H::h_msg(r, pk_seed, pk_root, msg, PP::M);
-    let (rest, leaf_part) = DivRem::div_rem(digest, PP::LEAF_BYTES_POW.try_into().unwrap());
-    let (md, tree_part) = DivRem::div_rem(rest, PP::TREE_BYTES_POW.try_into().unwrap());
-    let idx_leaf: u32 = (leaf_part.low % PP::POW_HP.into()).try_into().unwrap();
-    let idx_tree: u64 = (tree_part.low % PP::POW_TREE.into()).try_into().unwrap();
+    // digest = md || idx_tree bytes || idx_leaf bytes (FIPS 205 Algorithm 20, lines 7-12).
+    let (md, tail) = H::h_msg::<P>(r, pk_seed, pk_root, msg);
+    let (tree_part, leaf_part) = DivRem::div_rem(tail, PP::LEAF_BYTES_POW.try_into().unwrap());
+    let idx_leaf: u32 = (leaf_part % PP::POW_HP.into()).try_into().unwrap();
+    let idx_tree: u64 = (tree_part % PP::POW_TREE).try_into().unwrap();
+    let md = if PP::MD_UNUSED_POW == 1 {
+        md
+    } else {
+        md / PP::MD_UNUSED_POW
+    };
     // md is k * a bits; FORS index 0 is the most significant a bits. Collected from the
     // least significant end, so they are read back with `pop_back`.
     let pow_a: u256 = PP::POW_A.into();

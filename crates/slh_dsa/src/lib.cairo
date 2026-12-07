@@ -1,7 +1,7 @@
 //! SLH-DSA signature verification for a Starknet account, generic over two parameter sets
 //! and three tweakable-hash backends that share all other logic.
 //!
-//! Parameter sets ([`params`]): FIPS 205 128s, and NIST SP 800-230 ipd category 1
+//! Parameter sets ([`params`]): FIPS 205 128s and 128f, and NIST SP 800-230 ipd category 1
 //! (SLH-DSA-*-128-24, at most 2^24 signatures per key).
 //!
 //! Backends ([`hash`], [`poseidon`]):
@@ -18,7 +18,7 @@ pub mod poseidon;
 pub mod verify;
 use pqbench_interface::PqSignatureVerifier;
 use crate::hash::{Blake2sBackend, Sha2Backend};
-use crate::params::{Fips128s, Sp800230Cat1};
+use crate::params::{Fips128f, Fips128s, Sp800230Cat1};
 use crate::poseidon::PoseidonBackend;
 
 /// Standard SLH-DSA-SHA2-128s. `public_key` = `[PK.seed, PK.root]`, `signature` = 491 felts.
@@ -33,6 +33,13 @@ pub impl SlhDsaSha2128sVerifier of PqSignatureVerifier {
 pub impl SlhDsaBlake2s128sVerifier of PqSignatureVerifier {
     fn verify(message_hash: felt252, public_key: Span<felt252>, signature: Span<felt252>) -> bool {
         verify::verify_felt::<Fips128s, Blake2sBackend>(message_hash, public_key, signature)
+    }
+}
+
+/// SLH-DSA-128f with BLAKE2s as the tweakable hash (non-standard). 1068 felts.
+pub impl SlhDsaBlake2s128fVerifier of PqSignatureVerifier {
+    fn verify(message_hash: felt252, public_key: Span<felt252>, signature: Span<felt252>) -> bool {
+        verify::verify_felt::<Fips128f, Blake2sBackend>(message_hash, public_key, signature)
     }
 }
 
