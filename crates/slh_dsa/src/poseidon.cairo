@@ -141,6 +141,21 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
         crate::verify::wots_pk_generic::<P, PoseidonBackend>(ctx, layer, tree, leaf, node, ref sig)
     }
 
+    fn fused_climb() -> bool {
+        false
+    }
+
+    fn climb(
+        ctx: @felt252,
+        base: @felt252,
+        node: felt252,
+        index: u32,
+        height: u32,
+        ref sig: Span<felt252>,
+    ) -> Option<felt252> {
+        crate::verify::climb_generic::<PoseidonBackend>(ctx, base, node, index, height, ref sig)
+    }
+
     fn h_msg<P, +SlhParams<P>>(
         r: felt252, pk_seed: felt252, pk_root: felt252, msg: @felt252,
     ) -> (u256, u128) {

@@ -117,18 +117,22 @@ fn verify_inner<
         let sk = H::decode(*sig.pop_front()?)?;
         let mut w3 = t * PP::POW_A + *idx;
         let mut node = H::f(@ctx, @fors_base, 0, w3, sk);
-        let mut j: u32 = 0;
-        while j != PP::A {
-            let auth = H::decode(*sig.pop_front()?)?;
-            let (q, bit) = DivRem::div_rem(w3, 2_u32.try_into().unwrap());
-            w3 = q;
-            node =
-                if bit == 0 {
-                    H::h(@ctx, @fors_base, j + 1, w3, node, auth)
-                } else {
-                    H::h(@ctx, @fors_base, j + 1, w3, auth, node)
-                };
-            j += 1;
+        if H::fused_climb() {
+            node = H::climb(@ctx, @fors_base, node, w3, PP::A, ref sig)?;
+        } else {
+            let mut j: u32 = 0;
+            while j != PP::A {
+                let auth = H::decode(*sig.pop_front()?)?;
+                let (q, bit) = DivRem::div_rem(w3, 2_u32.try_into().unwrap());
+                w3 = q;
+                node =
+                    if bit == 0 {
+                        H::h(@ctx, @fors_base, j + 1, w3, node, auth)
+                    } else {
+                        H::h(@ctx, @fors_base, j + 1, w3, auth, node)
+                    };
+                j += 1;
+            }
         }
         roots.append(node);
         t += 1;
@@ -167,19 +171,23 @@ fn verify_inner<
 
         // XMSS root from the authentication path.
         let tree_base = H::base(@ctx, layer, tree, TREE, 0);
-        let mut w3 = leaf;
-        let mut k: u32 = 0;
-        while k != PP::HP {
-            let auth = H::decode(*sig.pop_front()?)?;
-            let (q, bit) = DivRem::div_rem(w3, 2_u32.try_into().unwrap());
-            w3 = q;
-            node =
-                if bit == 0 {
-                    H::h(@ctx, @tree_base, k + 1, w3, node, auth)
-                } else {
-                    H::h(@ctx, @tree_base, k + 1, w3, auth, node)
-                };
-            k += 1;
+        if H::fused_climb() {
+            node = H::climb(@ctx, @tree_base, node, leaf, PP::HP, ref sig)?;
+        } else {
+            let mut w3 = leaf;
+            let mut k: u32 = 0;
+            while k != PP::HP {
+                let auth = H::decode(*sig.pop_front()?)?;
+                let (q, bit) = DivRem::div_rem(w3, 2_u32.try_into().unwrap());
+                w3 = q;
+                node =
+                    if bit == 0 {
+                        H::h(@ctx, @tree_base, k + 1, w3, node, auth)
+                    } else {
+                        H::h(@ctx, @tree_base, k + 1, w3, auth, node)
+                    };
+                k += 1;
+            }
         }
         layer += 1;
     }
@@ -211,6 +219,29 @@ pub fn wots_pk_generic<
     }
     let pk_base = H::base(ctx, layer, tree, WOTS_PK, leaf);
     Some(H::t(ctx, @pk_base, tmp.span()))
+}
+
+/// The root of a Merkle tree from leaf `node` at index `index` through the generic
+/// [`TweakableHash::h`]: reads `height` authentication nodes from the front of `sig`.
+pub fn climb_generic<T, impl H: TweakableHash<T>, +Drop<H::Value>, +Copy<H::Value>>(
+    ctx: @H::Ctx, base: @H::Base, node: H::Value, index: u32, height: u32, ref sig: Span<felt252>,
+) -> Option<H::Value> {
+    let mut node = node;
+    let mut w3 = index;
+    let mut k: u32 = 0;
+    while k != height {
+        let auth = H::decode(*sig.pop_front()?)?;
+        let (q, bit) = DivRem::div_rem(w3, 2_u32.try_into().unwrap());
+        w3 = q;
+        node =
+            if bit == 0 {
+                H::h(ctx, base, k + 1, w3, node, auth)
+            } else {
+                H::h(ctx, base, k + 1, w3, auth, node)
+            };
+        k += 1;
+    }
+    Some(node)
 }
 
 /// The `len1 + len2` WOTS+ digits of the 16-byte message `m` (a big-endian integer):

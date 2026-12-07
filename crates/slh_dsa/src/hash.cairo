@@ -90,6 +90,21 @@ pub trait TweakableHash<T> {
         node: Self::Value,
         ref sig: Span<felt252>,
     ) -> Option<Self::Value>;
+    /// Whether verification climbs authentication paths through the backend's own
+    /// [`TweakableHash::climb`]; otherwise it runs the generic loop inline.
+    fn fused_climb() -> bool;
+    /// The root of a Merkle tree (FORS tree or XMSS tree) from leaf `node` at leaf index
+    /// `index`: reads `height` authentication nodes from the front of `sig` and applies `H`
+    /// with tree heights `1..=height` and the parent indices under address part `base`.
+    /// `None` if a felt is not a valid encoding or `sig` is too short.
+    fn climb(
+        ctx: @Self::Ctx,
+        base: @Self::Base,
+        node: Self::Value,
+        index: u32,
+        height: u32,
+        ref sig: Span<felt252>,
+    ) -> Option<Self::Value>;
     /// `H_msg(R, PK.seed, PK.root, msg)` split as `(md, tail)`: the low `8 * MD_BYTES` bits
     /// of `md` are the first `MD_BYTES` digest bytes and the low `8 * TAIL_BYTES` bits of
     /// `tail` are the remaining bytes, each read big-endian. Higher bits are never read.
@@ -525,6 +540,21 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
         ctx: @Box<[u32; 8]>, layer: u32, tree: u64, leaf: u32, node: Hash, ref sig: Span<felt252>,
     ) -> Option<Hash> {
         crate::verify::wots_pk_generic::<P, Sha2Backend>(ctx, layer, tree, leaf, node, ref sig)
+    }
+
+    fn fused_climb() -> bool {
+        false
+    }
+
+    fn climb(
+        ctx: @Box<[u32; 8]>,
+        base: @[u32; 4],
+        node: Hash,
+        index: u32,
+        height: u32,
+        ref sig: Span<felt252>,
+    ) -> Option<Hash> {
+        crate::verify::climb_generic::<Sha2Backend>(ctx, base, node, index, height, ref sig)
     }
 
     fn h_msg<P, +SlhParams<P>>(
@@ -1169,6 +1199,90 @@ fn blake_h_msg<P, +SlhParams<P>>(
     (md, tail)
 }
 
+type Half32 = BoundedInt<0, 0x7fffffff>;
+type Bit = BoundedInt<0, 1>;
+type Two = UnitInt<2>;
+const TWO_NZ: NonZero<Two> = 2;
+impl DivRemU32By2 of DivRemHelper<u32, Two> {
+    type DivT = Half32;
+    type RemT = Bit;
+}
+
+/// `H` with ADRSc words `w0..w4` and the low half of word 5 (`w5lo`) on `left || right`;
+/// `nz` is `2^16` and `count` the byte count `64 + 54`, both passed in as stored values.
+#[inline(always)]
+fn blake_h_words(
+    ctx: Box<[u32; 8]>,
+    w0: u32,
+    w1: u32,
+    w2: u32,
+    w3: u32,
+    w4: u32,
+    w5lo: B16,
+    left: Hash,
+    right: Hash,
+    nz: NonZero<Pow16>,
+    count: u32,
+) -> Hash {
+    let [a, b, c, d] = left;
+    let [e, f, g, h] = right;
+    let (ah, al) = bounded_int_div_rem(a, nz);
+    let (bh, bl) = bounded_int_div_rem(b, nz);
+    let (ch, cl) = bounded_int_div_rem(c, nz);
+    let (dh, dl) = bounded_int_div_rem(d, nz);
+    let (eh, el) = bounded_int_div_rem(e, nz);
+    let (fh, fl) = bounded_int_div_rem(f, nz);
+    let (gh, gl) = bounded_int_div_rem(g, nz);
+    let (hh, hl) = bounded_int_div_rem(h, nz);
+    let out = blake2s_finalize(
+        ctx,
+        count,
+        BoxTrait::new(
+            [
+                w0, w1, w2, w3, w4, join16(al, w5lo), join16(bl, ah), join16(cl, bh),
+                join16(dl, ch), join16(el, dh), join16(fl, eh), join16(gl, fh), join16(hl, gh),
+                upcast(hh), 0, 0,
+            ],
+        ),
+    )
+        .unbox();
+    let [o0, o1, o2, o3, _, _, _, _] = out;
+    [o0, o1, o2, o3]
+}
+
+/// [`TweakableHash::climb`] for BLAKE2s, with the divisors and the `H` byte count passed in
+/// as stored values.
+fn blake_climb(
+    ctx: Box<[u32; 8]>,
+    base: [u32; 4],
+    node: Hash,
+    index: u32,
+    height: u32,
+    ref sig: Span<felt252>,
+    nz16: NonZero<Pow16>,
+    nz32: NonZero<Pow32>,
+    count: u32,
+) -> Option<Hash> {
+    let [w0, w1, w2, w3] = base;
+    let mut node = node;
+    let mut idx = index;
+    let mut j: u32 = 0;
+    while j != height {
+        let auth = decode_words_nz(*sig.pop_front()?, nz32)?;
+        let (q, bit) = bounded_int_div_rem(idx, TWO_NZ);
+        idx = upcast(q);
+        j += 1;
+        let (w4, w5lo) = blake_var_words(j, idx);
+        node =
+            if bit == 0 {
+                blake_h_words(ctx, w0, w1, w2, w3, w4, w5lo, node, auth, nz16, count)
+            } else {
+                blake_h_words(ctx, w0, w1, w2, w3, w4, w5lo, auth, node, nz16, count)
+            };
+    }
+    Some(node)
+}
+
 impl Blake2sBytes of ByteHash<Blake2sBackend> {
     fn hash_bytes(data: Span<u8>) -> [u32; 8] {
         let mut words: Array<u32> = array![];
@@ -1327,6 +1441,21 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
                 P, Blake2sBackend,
             >(ctx, layer, tree, leaf, node, ref sig)
         }
+    }
+
+    fn fused_climb() -> bool {
+        true
+    }
+
+    fn climb(
+        ctx: @Box<[u32; 8]>,
+        base: @[u32; 4],
+        node: Hash,
+        index: u32,
+        height: u32,
+        ref sig: Span<felt252>,
+    ) -> Option<Hash> {
+        blake_climb(*ctx, *base, node, index, height, ref sig, POW16_NZ, POW32_NZ, 64 + 54)
     }
 
     fn h_msg<P, +SlhParams<P>>(
