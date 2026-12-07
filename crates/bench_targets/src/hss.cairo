@@ -454,3 +454,215 @@ pub mod HssLmots2H10Account {
         }
     }
 }
+
+#[starknet::contract]
+pub mod HssWotsc4H10B6Account {
+    use pqbench_hss::account::{HssState, TAG_NORMAL, TAG_SWITCH, validate_normal, validate_switch};
+    use pqbench_hss::params::Wotsc4H10B6;
+    use pqbench_slh_dsa::SlhDsaBlake2s128sVerifier;
+    use starknet::account::Call;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+    use super::TAG_BACKUP;
+
+    #[storage]
+    struct Storage {
+        top_id: felt252,
+        top_root: felt252,
+        child_id: felt252,
+        child_root: felt252,
+        next_index: u64,
+        backup_seed: felt252,
+        backup_root: felt252,
+    }
+
+    /// Stores the HSS top key `(top_id, top_root)` and the SLH-DSA-128s BLAKE2s backup key
+    /// `(backup_seed, backup_root)`. No bottom tree is active until the first switch.
+    #[constructor]
+    fn constructor(
+        ref self: ContractState,
+        top_id: felt252,
+        top_root: felt252,
+        backup_seed: felt252,
+        backup_root: felt252,
+    ) {
+        self.top_id.write(top_id);
+        self.top_root.write(top_root);
+        self.backup_seed.write(backup_seed);
+        self.backup_root.write(backup_root);
+    }
+
+    #[abi(embed_v0)]
+    impl HssAccountImpl of super::IHssAccount<ContractState> {
+        fn validate(ref self: ContractState, calls: Array<Call>) -> felt252 {
+            let tx_info = starknet::get_tx_info().unbox();
+            let mut sig = tx_info.signature;
+            let tag = match sig.pop_front() {
+                Some(t) => *t,
+                None => panic!("invalid signature length"),
+            };
+            if tag == TAG_NORMAL {
+                let state = HssState {
+                    child_id: self.child_id.read(),
+                    child_root: self.child_root.read(),
+                    next_index: self.next_index.read(),
+                };
+                let new = validate_normal::<Wotsc4H10B6>(state, tx_info.transaction_hash, sig);
+                self.next_index.write(new.next_index);
+            } else if tag == TAG_SWITCH {
+                let state = HssState {
+                    child_id: self.child_id.read(),
+                    child_root: self.child_root.read(),
+                    next_index: self.next_index.read(),
+                };
+                let new = validate_switch::<
+                    Wotsc4H10B6,
+                >(self.top_id.read(), self.top_root.read(), state, tx_info.transaction_hash, sig);
+                self.child_id.write(new.child_id);
+                self.child_root.write(new.child_root);
+                self.next_index.write(new.next_index);
+            } else if tag == TAG_BACKUP {
+                let this = starknet::get_contract_address();
+                assert!(
+                    calls.len() == 1
+                        && *calls.at(0).to == this
+                        && *calls.at(0).selector == selector!("rotate_hss_key"),
+                    "backup key only rotates",
+                );
+                let public_key = array![self.backup_seed.read(), self.backup_root.read()];
+                let valid = SlhDsaBlake2s128sVerifier::verify(
+                    tx_info.transaction_hash, public_key.span(), sig,
+                );
+                assert!(valid, "invalid backup signature");
+            } else {
+                panic!("unknown signature type");
+            }
+            starknet::VALIDATED
+        }
+
+        fn hss_state(self: @ContractState) -> HssState {
+            HssState {
+                child_id: self.child_id.read(),
+                child_root: self.child_root.read(),
+                next_index: self.next_index.read(),
+            }
+        }
+
+        fn rotate_hss_key(ref self: ContractState, top_id: felt252, top_root: felt252) {
+            assert!(
+                starknet::get_caller_address() == starknet::get_contract_address(),
+                "only the account itself",
+            );
+            self.top_id.write(top_id);
+            self.top_root.write(top_root);
+            self.child_id.write(0);
+            self.child_root.write(0);
+            self.next_index.write(0);
+        }
+    }
+}
+
+#[starknet::contract]
+pub mod HssWotsc2H8Account {
+    use pqbench_hss::account::{HssState, TAG_NORMAL, TAG_SWITCH, validate_normal, validate_switch};
+    use pqbench_hss::params::Wotsc2H8;
+    use pqbench_slh_dsa::SlhDsaBlake2s128sVerifier;
+    use starknet::account::Call;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+    use super::TAG_BACKUP;
+
+    #[storage]
+    struct Storage {
+        top_id: felt252,
+        top_root: felt252,
+        child_id: felt252,
+        child_root: felt252,
+        next_index: u64,
+        backup_seed: felt252,
+        backup_root: felt252,
+    }
+
+    /// Stores the HSS top key `(top_id, top_root)` and the SLH-DSA-128s BLAKE2s backup key
+    /// `(backup_seed, backup_root)`. No bottom tree is active until the first switch.
+    #[constructor]
+    fn constructor(
+        ref self: ContractState,
+        top_id: felt252,
+        top_root: felt252,
+        backup_seed: felt252,
+        backup_root: felt252,
+    ) {
+        self.top_id.write(top_id);
+        self.top_root.write(top_root);
+        self.backup_seed.write(backup_seed);
+        self.backup_root.write(backup_root);
+    }
+
+    #[abi(embed_v0)]
+    impl HssAccountImpl of super::IHssAccount<ContractState> {
+        fn validate(ref self: ContractState, calls: Array<Call>) -> felt252 {
+            let tx_info = starknet::get_tx_info().unbox();
+            let mut sig = tx_info.signature;
+            let tag = match sig.pop_front() {
+                Some(t) => *t,
+                None => panic!("invalid signature length"),
+            };
+            if tag == TAG_NORMAL {
+                let state = HssState {
+                    child_id: self.child_id.read(),
+                    child_root: self.child_root.read(),
+                    next_index: self.next_index.read(),
+                };
+                let new = validate_normal::<Wotsc2H8>(state, tx_info.transaction_hash, sig);
+                self.next_index.write(new.next_index);
+            } else if tag == TAG_SWITCH {
+                let state = HssState {
+                    child_id: self.child_id.read(),
+                    child_root: self.child_root.read(),
+                    next_index: self.next_index.read(),
+                };
+                let new = validate_switch::<
+                    Wotsc2H8,
+                >(self.top_id.read(), self.top_root.read(), state, tx_info.transaction_hash, sig);
+                self.child_id.write(new.child_id);
+                self.child_root.write(new.child_root);
+                self.next_index.write(new.next_index);
+            } else if tag == TAG_BACKUP {
+                let this = starknet::get_contract_address();
+                assert!(
+                    calls.len() == 1
+                        && *calls.at(0).to == this
+                        && *calls.at(0).selector == selector!("rotate_hss_key"),
+                    "backup key only rotates",
+                );
+                let public_key = array![self.backup_seed.read(), self.backup_root.read()];
+                let valid = SlhDsaBlake2s128sVerifier::verify(
+                    tx_info.transaction_hash, public_key.span(), sig,
+                );
+                assert!(valid, "invalid backup signature");
+            } else {
+                panic!("unknown signature type");
+            }
+            starknet::VALIDATED
+        }
+
+        fn hss_state(self: @ContractState) -> HssState {
+            HssState {
+                child_id: self.child_id.read(),
+                child_root: self.child_root.read(),
+                next_index: self.next_index.read(),
+            }
+        }
+
+        fn rotate_hss_key(ref self: ContractState, top_id: felt252, top_root: felt252) {
+            assert!(
+                starknet::get_caller_address() == starknet::get_contract_address(),
+                "only the account itself",
+            );
+            self.top_id.write(top_id);
+            self.top_root.write(top_root);
+            self.child_id.write(0);
+            self.child_root.write(0);
+            self.next_index.write(0);
+        }
+    }
+}

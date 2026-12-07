@@ -163,6 +163,8 @@ pub struct Prefix {
     pub i3: u32,
     /// `u32(q)` (or `u32(r)`) as a little-endian word.
     pub q: u32,
+    /// The BLAKE2s-256 initial state, boxed once per signature.
+    pub init: Box<[u32; 8]>,
 }
 
 /// Bytes 20..22 of a chain step as a little-endian word: `i * 2^8 + j * 2^16`.
@@ -191,7 +193,7 @@ fn chain_step(pre: @Prefix, w5: W5, t: Hash) -> Hash {
     let (h2, l2) = bounded_int_div_rem(t2, POW8_NZ);
     let (h3, l3) = bounded_int_div_rem(t3, POW8_NZ);
     let out = blake2s_finalize(
-        BoxTrait::new(BLAKE2S_256_INIT),
+        *pre.init,
         39,
         BoxTrait::new(
             [
@@ -215,13 +217,18 @@ const STEP_J: [J16; 15] = [
 
 /// Completes chain `i` (below 256) from position `start` to `top` (RFC 8554 Algorithm 4b,
 /// step 3).
-fn chain(pre: @Prefix, i: u32, v: Hash, start: u32, top: u32) -> Hash {
+fn chain(pre: @Prefix, steps: Span<J16>, i: u32, v: Hash, start: u32, top: u32) -> Hash {
     let i8: B8 = downcast(i).unwrap();
     let base: I8 = bounded_int_mul(i8, POW8_U);
     let mut t = v;
     if top < 16 {
-        let mut js = STEP_J.span().slice(start, top - start);
-        while let Some(j) = js.pop_front() {
+        let mut js = steps.slice(start, top - start);
+        while let Some(pair) = js.multi_pop_front::<2>() {
+            let [ja, jb] = pair.unbox();
+            t = chain_step(pre, bounded_int_add(base, ja), t);
+            t = chain_step(pre, bounded_int_add(base, jb), t);
+        }
+        if let Some(j) = js.pop_front() {
             t = chain_step(pre, bounded_int_add(base, *j), t);
         }
     } else {
@@ -245,7 +252,7 @@ fn leaf(pre: @Prefix, r: u32, k: Hash) -> Hash {
     let (dh, dl) = bounded_int_div_rem(d, POW16_NZ);
     let d16: B16 = 0x8282;
     let out = blake2s_finalize(
-        BoxTrait::new(BLAKE2S_256_INIT),
+        *pre.init,
         38,
         BoxTrait::new(
             [
@@ -274,7 +281,7 @@ fn interior(pre: @Prefix, r: u32, left: Hash, right: Hash) -> Hash {
     let (hh, hl) = bounded_int_div_rem(h, POW16_NZ);
     let d16: B16 = 0x8383;
     let out = blake2s_finalize(
-        BoxTrait::new(BLAKE2S_256_INIT),
+        *pre.init,
         54,
         BoxTrait::new(
             [
@@ -300,15 +307,35 @@ fn hash_prefixed(pre: @Prefix, d: B16, payload: Span<u32>) -> Hash {
         cur = hi;
     }
     words.append(upcast(cur));
-    let total = 22 + 4 * payload.len();
-    let mut state = BLAKE2S_256_INIT;
-    let mut s = words.span();
+    absorb(pre, words.span(), 22 + 4 * payload.len())
+}
+
+/// Appends a 16-byte value to a word stream that sits 2 bytes past a word boundary: `cur`
+/// holds the pending low half of the next word.
+#[inline(always)]
+fn push_value_shifted(ref words: Array<u32>, ref cur: B16, v: Hash) {
+    let [a, b, c, d] = v;
+    let (ah, al) = bounded_int_div_rem(a, POW16_NZ);
+    let (bh, bl) = bounded_int_div_rem(b, POW16_NZ);
+    let (ch, cl) = bounded_int_div_rem(c, POW16_NZ);
+    let (dh, dl) = bounded_int_div_rem(d, POW16_NZ);
+    words.append(join16(al, cur));
+    words.append(join16(bl, ah));
+    words.append(join16(cl, bh));
+    words.append(join16(dl, ch));
+    cur = dh;
+}
+
+/// BLAKE2s-256 of the little-endian word stream `words` holding `total` bytes (the last
+/// word may be partly used), truncated to 16 bytes.
+fn absorb(pre: @Prefix, words: Span<u32>, total: u32) -> Hash {
+    let mut state = *pre.init;
+    let mut s = words;
     let mut count: u32 = 0;
     while s.len() > 16 {
-        let block = (*s.multi_pop_front::<16>().unwrap()).unbox();
+        let block = *s.multi_pop_front::<16>().unwrap();
         count += 64;
-        state = core::blake::blake2s_compress(BoxTrait::new(state), count, BoxTrait::new(block))
-            .unbox();
+        state = core::blake::blake2s_compress(state, count, block);
     }
     let mut tail: Array<u32> = array![];
     for w in s {
@@ -317,8 +344,8 @@ fn hash_prefixed(pre: @Prefix, d: B16, payload: Span<u32>) -> Hash {
     while tail.len() != 16 {
         tail.append(0);
     }
-    let block = (*tail.span().multi_pop_front::<16>().unwrap()).unbox();
-    let out = blake2s_finalize(BoxTrait::new(state), total, BoxTrait::new(block)).unbox();
+    let block = *tail.span().multi_pop_front::<16>().unwrap();
+    let out = blake2s_finalize(state, total, block).unbox();
     let [o0, o1, o2, o3, _, _, _, _] = out;
     [o0, o1, o2, o3]
 }
@@ -431,14 +458,15 @@ pub fn read_sig<P, impl PP: HssParams<P>>(ref sig: Span<felt252>, h: u32) -> Opt
 }
 
 /// The LMS root a signature commits to (RFC 8554 Algorithm 6a, steps 3-4, and 4b) for
-/// identifier `id`, leaf `local_q` of a tree of height `h`, and message words `msg`. `None`
+/// identifier `id`, leaf `local_q` of a tree with `pow_h` = 2^h leaves, and message words
+/// `msg`. `None`
 /// if a value is malformed or `Q` violates the encoding. The caller compares the result
 /// with the trusted root.
 pub fn lms_root<P, impl PP: HssParams<P>>(
-    id: Hash, local_q: u32, h: u32, s: @LmsSig, msg: Span<u32>,
+    id: Hash, local_q: u32, pow_h: u32, s: @LmsSig, msg: Span<u32>,
 ) -> Option<Hash> {
     let [i0, i1, i2, i3] = id;
-    let pre = Prefix { i0, i1, i2, i3, q: bswap(local_q) };
+    let pre = Prefix { i0, i1, i2, i3, q: bswap(local_q), init: BoxTrait::new(BLAKE2S_256_INIT) };
 
     // Q = H(I || u32(q) || u16(D_MESG) || C || message).
     let [c0, c1, c2, c3] = *s.c;
@@ -449,23 +477,23 @@ pub fn lms_root<P, impl PP: HssParams<P>>(
     let q_hash = hash_prefixed(@pre, D_MESG, payload.span());
     let digits = ots_digits::<P>(q_hash)?;
 
-    // Candidate OTS public key (Algorithm 4b): complete every chain, hash the ends.
-    let mut z: Array<u32> = array![];
+    // Candidate OTS public key (Algorithm 4b): complete every chain and stream its end
+    // straight into the shifted word stream of `I || u32(q) || u16(D_PBLC) || z[0..P]`.
+    let mut words: Array<u32> = array![i0, i1, i2, i3, pre.q];
+    let mut cur: B16 = D_PBLC;
     let mut ys = *s.y;
+    let steps = STEP_J.span();
     let mut i: u32 = 0;
     for a in digits {
         let v = decode(*ys.pop_front().unwrap())?;
-        let [e0, e1, e2, e3] = chain(@pre, i, v, a, PP::TOP);
-        z.append(e0);
-        z.append(e1);
-        z.append(e2);
-        z.append(e3);
+        push_value_shifted(ref words, ref cur, chain(@pre, steps, i, v, a, PP::TOP));
         i += 1;
     }
-    let k = hash_prefixed(@pre, D_PBLC, z.span());
+    words.append(upcast(cur));
+    let k = absorb(@pre, words.span(), 22 + 16 * PP::P);
 
     // Leaf and authentication path (Algorithm 6a, step 4).
-    let mut r: u32 = local_q + pow2(h);
+    let mut r: u32 = local_q + pow_h;
     let mut node = leaf(@pre, bswap(r), k);
     let mut path = *s.path;
     while let Some(p) = path.pop_front() {
@@ -480,17 +508,6 @@ pub fn lms_root<P, impl PP: HssParams<P>>(
         r = parent;
     }
     Some(node)
-}
-
-/// 2^h for h below 32.
-pub fn pow2(h: u32) -> u32 {
-    let mut r: u32 = 1;
-    let mut i: u32 = 0;
-    while i != h {
-        r *= 2;
-        i += 1;
-    }
-    r
 }
 
 /// The message words of a child LMS public key `u32(type) || u32(otstype) || I || T[1]`

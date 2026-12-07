@@ -59,7 +59,7 @@ pub fn validate_normal<P, impl PP: HssParams<P>>(
     let g = read_index::<P>(ref sig);
     assert!(g >= state.next_index, "leaf index already used");
     assert!(state.next_index != 0, "no active subtree");
-    let shift: u64 = crate::lms::pow2(PP::H_BOT).into();
+    let shift: u64 = PP::POW_H_BOT.into();
     assert!(g / shift == (state.next_index - 1) / shift, "leaf outside active subtree");
     let id = decode(state.child_id).unwrap();
     let root = decode(state.child_root).unwrap();
@@ -85,7 +85,7 @@ pub fn validate_switch<P, impl PP: HssParams<P>>(
     };
     let g = read_index::<P>(ref sig);
     assert!(g >= state.next_index, "leaf index already used");
-    let shift: u64 = crate::lms::pow2(PP::H_BOT).into();
+    let shift: u64 = PP::POW_H_BOT.into();
     let b = g / shift;
     if state.next_index != 0 {
         assert!(b > (state.next_index - 1) / shift, "subtree index not increasing");
@@ -94,7 +94,7 @@ pub fn validate_switch<P, impl PP: HssParams<P>>(
     let msg = child_pub_words::<P>(child_id, child_root);
     let top = lms_root::<
         P,
-    >(decode(top_id).unwrap(), b.try_into().unwrap(), PP::H_TOP, @top_sig, msg.span());
+    >(decode(top_id).unwrap(), b.try_into().unwrap(), PP::POW_H_TOP, @top_sig, msg.span());
     match top {
         Some(r) => assert!(r == decode(top_root).unwrap(), "invalid subtree signature"),
         None => panic!("invalid subtree signature"),
@@ -109,7 +109,7 @@ fn read_index<P, impl PP: HssParams<P>>(ref sig: Span<felt252>) -> u64 {
         Some(g) => g,
         None => panic!("leaf index out of range"),
     };
-    let limit: u64 = crate::lms::pow2(PP::H_TOP + PP::H_BOT).into();
+    let limit: u64 = PP::POW_H_ALL;
     assert!(g < limit, "leaf index out of range");
     g
 }
@@ -122,10 +122,10 @@ fn verify_bottom<P, impl PP: HssParams<P>>(
         Some(s) => s,
         None => panic!("invalid value encoding"),
     };
-    let mask: u64 = crate::lms::pow2(PP::H_BOT).into();
+    let mask: u64 = PP::POW_H_BOT.into();
     let q: u32 = (g % mask).try_into().unwrap();
     let msg = message_words(tx_hash);
-    match lms_root::<P>(id, q, PP::H_BOT, @s, msg.span()) {
+    match lms_root::<P>(id, q, PP::POW_H_BOT, @s, msg.span()) {
         Some(r) => assert!(r == root, "invalid signature"),
         None => panic!("invalid signature"),
     }

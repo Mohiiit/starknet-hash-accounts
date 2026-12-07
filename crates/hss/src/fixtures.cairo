@@ -4,4 +4,6 @@
 pub mod lmots2_h10;
 pub mod lmots4_h10;
 pub mod wotsc2_h10;
+pub mod wotsc2_h8;
 pub mod wotsc4_h10;
+pub mod wotsc4_h10_b6;

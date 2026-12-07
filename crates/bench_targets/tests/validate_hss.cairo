@@ -1217,3 +1217,182 @@ fn test_hss_lmots4_h10_rejects_wrong_key_id() {
         pqbench_hss::fixtures::lmots4_h10::switch(),
     );
 }
+
+#[test]
+fn bench_validate_base_hss_wotsc4_h10_b6_switch() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::switch();
+    start_cheat_transaction_hash_global(*pqbench_hss::fixtures::wotsc4_h10_b6::msgs().at(0));
+    start_cheat_signature_global(sig.span());
+    let _ = account;
+}
+
+#[test]
+fn bench_validate_hss_wotsc4_h10_b6_switch() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::switch();
+    start_cheat_transaction_hash_global(*pqbench_hss::fixtures::wotsc4_h10_b6::msgs().at(0));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn bench_validate_base_hss_wotsc4_h10_b6_normal() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc4_h10_b6::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc4_h10_b6::switch());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::normal();
+    start_cheat_transaction_hash_global(*msgs.at(1));
+    start_cheat_signature_global(sig.span());
+}
+
+#[test]
+fn bench_validate_hss_wotsc4_h10_b6_normal() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc4_h10_b6::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc4_h10_b6::switch());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::normal();
+    start_cheat_transaction_hash_global(*msgs.at(1));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn test_hss_wotsc4_h10_b6_flow() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc4_h10_b6::msgs();
+    let g = pqbench_hss::fixtures::wotsc4_h10_b6::indices();
+    let child = pqbench_hss::fixtures::wotsc4_h10_b6::child_key();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc4_h10_b6::switch());
+    let st = account.hss_state();
+    assert!(
+        st == HssState {
+            child_id: *child.at(0), child_root: *child.at(1), next_index: *g.at(0) + 1,
+        },
+    );
+    send(account, *msgs.at(1), pqbench_hss::fixtures::wotsc4_h10_b6::normal());
+    assert!(account.hss_state().next_index == *g.at(1) + 1);
+    send(account, *msgs.at(2), pqbench_hss::fixtures::wotsc4_h10_b6::normal2());
+    assert!(account.hss_state().next_index == *g.at(2) + 1);
+}
+
+#[test]
+fn bench_validate_base_hss_wotsc2_h8_switch() {
+    let account = deploy("HssWotsc2H8Account", pqbench_hss::fixtures::wotsc2_h8::top_key());
+    let sig = pqbench_hss::fixtures::wotsc2_h8::switch();
+    start_cheat_transaction_hash_global(*pqbench_hss::fixtures::wotsc2_h8::msgs().at(0));
+    start_cheat_signature_global(sig.span());
+    let _ = account;
+}
+
+#[test]
+fn bench_validate_hss_wotsc2_h8_switch() {
+    let account = deploy("HssWotsc2H8Account", pqbench_hss::fixtures::wotsc2_h8::top_key());
+    let sig = pqbench_hss::fixtures::wotsc2_h8::switch();
+    start_cheat_transaction_hash_global(*pqbench_hss::fixtures::wotsc2_h8::msgs().at(0));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn bench_validate_base_hss_wotsc2_h8_normal() {
+    let account = deploy("HssWotsc2H8Account", pqbench_hss::fixtures::wotsc2_h8::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc2_h8::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc2_h8::switch());
+    let sig = pqbench_hss::fixtures::wotsc2_h8::normal();
+    start_cheat_transaction_hash_global(*msgs.at(1));
+    start_cheat_signature_global(sig.span());
+}
+
+#[test]
+fn bench_validate_hss_wotsc2_h8_normal() {
+    let account = deploy("HssWotsc2H8Account", pqbench_hss::fixtures::wotsc2_h8::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc2_h8::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc2_h8::switch());
+    let sig = pqbench_hss::fixtures::wotsc2_h8::normal();
+    start_cheat_transaction_hash_global(*msgs.at(1));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn test_hss_wotsc2_h8_flow() {
+    let account = deploy("HssWotsc2H8Account", pqbench_hss::fixtures::wotsc2_h8::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc2_h8::msgs();
+    let g = pqbench_hss::fixtures::wotsc2_h8::indices();
+    let child = pqbench_hss::fixtures::wotsc2_h8::child_key();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc2_h8::switch());
+    let st = account.hss_state();
+    assert!(
+        st == HssState {
+            child_id: *child.at(0), child_root: *child.at(1), next_index: *g.at(0) + 1,
+        },
+    );
+    send(account, *msgs.at(1), pqbench_hss::fixtures::wotsc2_h8::normal());
+    assert!(account.hss_state().next_index == *g.at(1) + 1);
+    send(account, *msgs.at(2), pqbench_hss::fixtures::wotsc2_h8::normal2());
+    assert!(account.hss_state().next_index == *g.at(2) + 1);
+}
+
+#[test]
+fn bench_validate_base_hss_wotsc4_h10_b6_normal2() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc4_h10_b6::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc4_h10_b6::switch());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+}
+
+#[test]
+fn bench_validate_hss_wotsc4_h10_b6_normal2() {
+    let account = deploy("HssWotsc4H10B6Account", pqbench_hss::fixtures::wotsc4_h10_b6::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc4_h10_b6::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc4_h10_b6::switch());
+    let sig = pqbench_hss::fixtures::wotsc4_h10_b6::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn bench_validate_base_hss_lmots4_h10_normal2() {
+    let account = deploy("HssLmots4H10Account", pqbench_hss::fixtures::lmots4_h10::top_key());
+    let msgs = pqbench_hss::fixtures::lmots4_h10::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::lmots4_h10::switch());
+    let sig = pqbench_hss::fixtures::lmots4_h10::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+}
+
+#[test]
+fn bench_validate_hss_lmots4_h10_normal2() {
+    let account = deploy("HssLmots4H10Account", pqbench_hss::fixtures::lmots4_h10::top_key());
+    let msgs = pqbench_hss::fixtures::lmots4_h10::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::lmots4_h10::switch());
+    let sig = pqbench_hss::fixtures::lmots4_h10::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
+
+#[test]
+fn bench_validate_base_hss_wotsc2_h10_normal2() {
+    let account = deploy("HssWotsc2H10Account", pqbench_hss::fixtures::wotsc2_h10::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc2_h10::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc2_h10::switch());
+    let sig = pqbench_hss::fixtures::wotsc2_h10::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+}
+
+#[test]
+fn bench_validate_hss_wotsc2_h10_normal2() {
+    let account = deploy("HssWotsc2H10Account", pqbench_hss::fixtures::wotsc2_h10::top_key());
+    let msgs = pqbench_hss::fixtures::wotsc2_h10::msgs();
+    send(account, *msgs.at(0), pqbench_hss::fixtures::wotsc2_h10::switch());
+    let sig = pqbench_hss::fixtures::wotsc2_h10::normal2();
+    start_cheat_transaction_hash_global(*msgs.at(2));
+    start_cheat_signature_global(sig.span());
+    assert!(account.validate(array![]) == starknet::VALIDATED);
+}
