@@ -40,14 +40,14 @@ pub struct Id {
 
 /// `u16(D)` for the RFC 8554 domain separators, placed at bytes 4..6 of the third lane of a
 /// hash input (both bytes equal, so the byte order does not matter).
-const D_PBLC: u64 = 0x808000000000;
-const D_MESG: u64 = 0x818100000000;
+pub(crate) const D_PBLC: u64 = 0x808000000000;
+pub(crate) const D_MESG: u64 = 0x818100000000;
 const D_LEAF: u64 = 0x828200000000;
 const D_INTR: u64 = 0x838300000000;
 
 type B8 = BoundedInt<0, 0xff>;
 type B16 = BoundedInt<0, 0xffff>;
-type B48 = BoundedInt<0, 0xffffffffffff>;
+pub(crate) type B48 = BoundedInt<0, 0xffffffffffff>;
 type B56 = BoundedInt<0, 0xffffffffffffff>;
 type B64 = BoundedInt<0, 0xffffffffffffffff>;
 type Pow8 = UnitInt<0x100>;
@@ -191,7 +191,7 @@ pub fn typecode_lane(lms_type: u32, ots_type: u32) -> u64 {
 /// Appends the 8-byte lane `v` to a stream that sits 6 bytes past a lane boundary; `cur`
 /// holds those 6 pending bytes.
 #[inline(always)]
-fn push(ref out: Array<u64>, ref cur: B48, v: u64) {
+pub(crate) fn push(ref out: Array<u64>, ref cur: B48, v: u64) {
     let (hi, lo) = bounded_int_div_rem(v, POW16_NZ);
     out.append(join48(cur, lo));
     cur = hi;
@@ -199,7 +199,7 @@ fn push(ref out: Array<u64>, ref cur: B48, v: u64) {
 
 /// Appends a 24-byte value to a stream 6 bytes past a lane boundary.
 #[inline(always)]
-fn push_hash(ref out: Array<u64>, ref cur: B48, h: Hash) {
+pub(crate) fn push_hash(ref out: Array<u64>, ref cur: B48, h: Hash) {
     let [a, b, c] = h;
     push(ref out, ref cur, a);
     push(ref out, ref cur, b);
@@ -208,7 +208,7 @@ fn push_hash(ref out: Array<u64>, ref cur: B48, h: Hash) {
 
 /// The first 22 bytes `I || u32(x) || u16(D)`: two whole lanes and 6 pending bytes.
 #[inline(always)]
-fn header(id: @Id, x_lane: u64, d: u64) -> (Array<u64>, B48) {
+pub(crate) fn header(id: @Id, x_lane: u64, d: u64) -> (Array<u64>, B48) {
     let cur: B48 = downcast(x_lane + d).unwrap();
     (array![*id.i0, *id.i1], cur)
 }
@@ -395,17 +395,24 @@ pub fn lms_root<S, impl P: LmsSet<S>>(id: @Id, s: @LmsSig, msg: Span<u64>) -> Ha
         i += 1;
     }
     let k = shake192_padded(lanes, upcast(cur), 6);
+    leaf_to_root::<S>(id, *s.q, k, *s.path)
+}
 
+/// The root from the OTS public key hash `k` of leaf `q` and its authentication path (RFC
+/// 8554 Algorithm 6a, step 4).
+pub(crate) fn leaf_to_root<S, impl P: LmsSet<S>>(
+    id: @Id, q: u32, k: Hash, path: Span<felt252>,
+) -> Hash {
     // Leaf and authentication path.
-    let mut r: u32 = *s.q + P::POW_H;
-    let (mut lanes, mut cur) = header(id, bswap32(r), D_LEAF);
+    let mut r: u32 = q + P::POW_H;
+    let (mut lanes, mut cur) = header(id, node_lane::<S>(r), D_LEAF);
     push_hash(ref lanes, ref cur, k);
     let mut node = shake192_padded(lanes, upcast(cur), 6);
-    let mut path = *s.path;
+    let mut path = path;
     while let Some(p) = path.pop_front() {
         let sib = decode(*p);
         let (parent, bit) = DivRem::div_rem(r, 2_u32.try_into().unwrap());
-        let (mut lanes, mut cur) = header(id, bswap32(parent), D_INTR);
+        let (mut lanes, mut cur) = header(id, node_lane::<S>(parent), D_INTR);
         if bit == 1 {
             push_hash(ref lanes, ref cur, sib);
             push_hash(ref lanes, ref cur, node);
@@ -417,6 +424,16 @@ pub fn lms_root<S, impl P: LmsSet<S>>(id: @Id, s: @LmsSig, msg: Span<u64>) -> Ha
         r = parent;
     }
     node
+}
+
+/// `u32(r)` as a lane for a tree node `r`: a node below 256 is one byte, the fourth.
+fn node_lane<S, impl P: LmsSet<S>>(r: u32) -> u64 {
+    if P::H < 8 {
+        let r: u64 = r.into();
+        r * 0x1000000
+    } else {
+        bswap32(r)
+    }
 }
 
 /// The six lanes of an LMS public key of set `S`, `u32(lms_type) || u32(ots_type) || I ||

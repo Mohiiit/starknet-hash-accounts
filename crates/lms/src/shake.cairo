@@ -64,8 +64,10 @@ pub fn shake192_padded(mut lanes: Array<u64>, tail: u64, tail_bytes: u32) -> Has
         lanes.append(tail + domain + PAD_END);
     } else {
         lanes.append(tail + domain);
-        while lanes.len() % RATE_LANES != RATE_LANES - 1 {
+        let mut zeros = RATE_LANES - 1 - lanes.len() % RATE_LANES;
+        while zeros != 0 {
             lanes.append(0);
+            zeros -= 1;
         }
         lanes.append(PAD_END);
     }

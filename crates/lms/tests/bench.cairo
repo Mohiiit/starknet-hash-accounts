@@ -4,6 +4,7 @@
 //! identical inputs and differ only by the measured call.
 
 use pqbench_lms::shake::shake192_padded;
+use starknet::SyscallResultTrait;
 
 fn lanes(n: u32) -> Array<u64> {
     let mut a: Array<u64> = array![];
@@ -71,4 +72,57 @@ fn bench_sha256_2block() {
 fn bench_base_sha256_2block() {
     let words: Array<u32> = array![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
     assert!(words.len() != 0);
+}
+
+// Raw keccak syscall price: ten one-block calls on a prebuilt span, against the same loop
+// without the call. Used to separate syscall price from Cairo work.
+fn block17(n: u32) -> Array<u64> {
+    let mut a: Array<u64> = array![];
+    let mut i = 0;
+    while i != n {
+        a.append(i.into() + 0x1f);
+        i += 1;
+    }
+    a
+}
+
+#[test]
+fn bench_keccak_raw_x10() {
+    let a = block17(17);
+    let s = a.span();
+    let mut acc: u128 = 0;
+    let mut i = 0;
+    while i != 10 {
+        let h = starknet::syscalls::keccak_syscall(s).unwrap_syscall();
+        acc = acc ^ h.low;
+        i += 1;
+    }
+    assert!(acc != 1);
+}
+
+#[test]
+fn bench_base_keccak_raw_x10() {
+    let a = block17(17);
+    let s = a.span();
+    let mut acc: u128 = 0;
+    let mut i = 0;
+    while i != 10 {
+        acc = acc ^ s.len().into();
+        i += 1;
+    }
+    assert!(acc != 1);
+}
+
+#[test]
+fn bench_keccak_raw_2block_x10() {
+    let a = block17(34);
+    let s = a.span();
+    let mut acc: u128 = 0;
+    let mut i = 0;
+    while i != 10 {
+        let h = starknet::syscalls::keccak_syscall(s).unwrap_syscall();
+        acc = acc ^ h.low;
+        i += 1;
+    }
+    assert!(acc != 1);
 }

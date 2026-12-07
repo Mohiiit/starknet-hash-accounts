@@ -3,5 +3,6 @@
 
 pub mod hss_w1;
 pub mod ratchet_w1;
+pub mod ratchet_w1g;
 pub mod ratchet_w2;
 pub mod ratchet_w4;

@@ -218,3 +218,46 @@ pub mod StdHssW1Account {
         }
     }
 }
+
+/// Ground ratchet account (`pqbench_lms::ground`): the W1 ratchet with a signer-chosen
+/// 8-byte message field and a cap on chain steps, fixed at deployment.
+#[starknet::contract]
+pub mod StdRatchetW1GroundAccount {
+    use pqbench_lms::ground::validate_ground;
+    use pqbench_lms::ratchet::RatchetKey;
+    use starknet::account::Call;
+    use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
+
+    #[storage]
+    struct Storage {
+        id: felt252,
+        root: felt252,
+        max_steps: u32,
+    }
+
+    /// Stores slot 0's LMS public key `(I, T[1])` and the chain-step cap.
+    #[constructor]
+    fn constructor(ref self: ContractState, id: felt252, root: felt252, max_steps: u32) {
+        self.id.write(id);
+        self.root.write(root);
+        self.max_steps.write(max_steps);
+    }
+
+    #[abi(embed_v0)]
+    impl StdRatchetImpl of super::IStdRatchetAccount<ContractState> {
+        fn validate(ref self: ContractState, calls: Array<Call>) -> felt252 {
+            let tx_info = starknet::get_tx_info().unbox();
+            let key = RatchetKey { id: self.id.read(), root: self.root.read() };
+            let next = validate_ground(
+                key, tx_info.transaction_hash, tx_info.signature, self.max_steps.read(),
+            );
+            self.id.write(next.id);
+            self.root.write(next.root);
+            starknet::VALIDATED
+        }
+
+        fn ratchet_key(self: @ContractState) -> RatchetKey {
+            RatchetKey { id: self.id.read(), root: self.root.read() }
+        }
+    }
+}

@@ -6,6 +6,7 @@
 //! one LMS signature, and [`ratchet`] and [`hss`] are the two account designs built on it.
 
 pub mod fixtures;
+pub mod ground;
 pub mod hss;
 pub mod lms;
 pub mod params;
