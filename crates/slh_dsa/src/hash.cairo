@@ -24,7 +24,7 @@
 
 use core::blake::{blake2s_compress, blake2s_finalize};
 use corelib_imports::bounded_int::{
-    AddHelper, BoundedInt, DivRemHelper, MulHelper, UnitInt, bounded_int_div_rem, upcast,
+    AddHelper, BoundedInt, DivRemHelper, MulHelper, UnitInt, bounded_int_div_rem, downcast, upcast,
 };
 use corelib_imports::integer::{U128sFromFelt252Result, u128s_from_felt252};
 use starknet::SyscallResultTrait;
@@ -745,8 +745,41 @@ fn blake_adrs_prefix(layer: u32, tree: u64) -> (u32, u32, u32) {
 /// holding the low half of `w3` (little-endian words).
 #[inline(always)]
 fn blake_var_words(w2: u32, w3: u32) -> (u32, u32) {
-    let (w3h, w3l) = split16(w3);
-    (w2 * POW8 + swap16(w3h) * POW16, swap16(w3l))
+    let (w3h, w3l) = bounded_int_div_rem(w3, POW16_NZ);
+    let hi: Shl16 = bounded_int_mul(swap16b(w3h), POW16_U);
+    let w2s: W2Shl8 = bounded_int_mul(w2, POW8_U);
+    let word4: u32 = downcast(bounded_int_add(w2s, hi)).unwrap();
+    (word4, upcast(swap16b(w3l)))
+}
+
+type Pow8 = UnitInt<0x100>;
+const POW8_NZ: NonZero<Pow8> = 0x100;
+const POW8_U: Pow8 = 0x100;
+type Q8 = BoundedInt<0, 0xff>;
+type W2Shl8 = BoundedInt<0, 0xffffffff00>;
+type Word4Wide = BoundedInt<0, 0x100fffeff00>;
+impl DivRemB16By256 of DivRemHelper<B16, Pow8> {
+    type DivT = Q8;
+    type RemT = Q8;
+}
+impl MulQ8ByPow8 of MulHelper<Q8, Pow8> {
+    type Result = Addr8;
+}
+impl AddAddr8Q8 of AddHelper<Addr8, Q8> {
+    type Result = B16;
+}
+impl MulU32ByPow8 of MulHelper<u32, Pow8> {
+    type Result = W2Shl8;
+}
+impl AddW2Shl8Shl16 of AddHelper<W2Shl8, Shl16> {
+    type Result = Word4Wide;
+}
+
+/// Byte-swaps a 16-bit value: the little-endian half-word of two big-endian bytes.
+#[inline(always)]
+fn swap16b(v: B16) -> B16 {
+    let (hi, lo) = bounded_int_div_rem(v, POW8_NZ);
+    bounded_int_add(bounded_int_mul(lo, POW8_U), hi)
 }
 
 /// A value below 16 (one base-16 digit).
@@ -755,7 +788,6 @@ type Q28 = BoundedInt<0, 0xfffffff>;
 type Q24 = BoundedInt<0, 0xffffff>;
 type Q20 = BoundedInt<0, 0xfffff>;
 type Q12 = BoundedInt<0, 0xfff>;
-type Q8 = BoundedInt<0, 0xff>;
 type Pow4 = UnitInt<16>;
 const POW4_NZ: NonZero<Pow4> = 16;
 impl DivRemU32By16 of DivRemHelper<u32, Pow4> {
