@@ -55,6 +55,9 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
     /// The tweak with `w2 = w3 = 0`.
     type Base = felt252;
     type Msg = felt252;
+    fn fused_wots<P, +SlhParams<P>>() -> bool {
+        false
+    }
 
     fn encode_message(message_hash: felt252) -> felt252 {
         message_hash

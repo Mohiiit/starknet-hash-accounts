@@ -48,6 +48,10 @@ pub trait TweakableHash<T> {
     type Base;
     /// The message representation that `H_msg` hashes.
     type Msg;
+    /// Whether verification with parameter set `P` recovers WOTS+ public keys through the
+    /// backend's own [`TweakableHash::wots_pk`]; otherwise it runs the generic path
+    /// ([`crate::verify::wots_pk_generic`]) inline.
+    fn fused_wots<P, +SlhParams<P>>() -> bool;
     /// The message for the account's 252-bit transaction hash.
     fn encode_message(message_hash: felt252) -> Self::Msg;
     /// Decodes one signature or PK.root felt; `None` if it is not a valid encoding.
@@ -399,6 +403,9 @@ pub impl Sha2Hash of TweakableHash<Sha2Backend> {
     /// ADRSc words 0..3 (big-endian).
     type Base = [u32; 4];
     type Msg = Span<u8>;
+    fn fused_wots<P, +SlhParams<P>>() -> bool {
+        false
+    }
 
     fn encode_message(message_hash: felt252) -> Span<u8> {
         pure_message(message_hash)
@@ -961,6 +968,9 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     /// ADRSc words 0..3 (little-endian).
     type Base = [u32; 4];
     type Msg = Span<u8>;
+    fn fused_wots<P, +SlhParams<P>>() -> bool {
+        SlhParams::<P>::W == 16
+    }
 
     fn encode_message(message_hash: felt252) -> Span<u8> {
         pure_message(message_hash)

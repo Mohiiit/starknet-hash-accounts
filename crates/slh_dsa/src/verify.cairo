@@ -148,7 +148,22 @@ fn verify_inner<
         }
 
         // WOTS+ public key from signature (Algorithm 8).
-        node = H::wots_pk::<P>(@ctx, layer, tree, leaf, node, ref sig)?;
+        node =
+            if H::fused_wots::<P>() {
+                H::wots_pk::<P>(@ctx, layer, tree, leaf, node, ref sig)?
+            } else {
+                let digits = wots_digits::<P>(H::wots_msg(node));
+                let wots_base = H::base(@ctx, layer, tree, WOTS_HASH, leaf);
+                let mut tmp: Array<H::Value> = array![];
+                let mut chain: u32 = 0;
+                for digit in digits {
+                    let v = H::decode(*sig.pop_front()?)?;
+                    tmp.append(H::chain(@ctx, @wots_base, chain, v, digit, PP::W - 1));
+                    chain += 1;
+                }
+                let pk_base = H::base(@ctx, layer, tree, WOTS_PK, leaf);
+                H::t(@ctx, @pk_base, tmp.span())
+            };
 
         // XMSS root from the authentication path.
         let tree_base = H::base(@ctx, layer, tree, TREE, 0);
