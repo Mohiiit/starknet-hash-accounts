@@ -23,6 +23,7 @@
 //! BLAKE2s. Values are never converted between the two orders inside the hot loops.
 
 use core::blake::{blake2s_compress, blake2s_finalize};
+use core::integer::u128_byte_reverse;
 use corelib_imports::bounded_int::bounded_int::SubHelper;
 use corelib_imports::bounded_int::{
     AddHelper, BoundedInt, DivRemHelper, MulHelper, UnitInt, bounded_int_div_rem, downcast, upcast,
@@ -1028,6 +1029,117 @@ fn blake_wots_pk_w16(
     Some([o0, o1, o2, o3])
 }
 
+/// `2^(8k)` for k = 0..15.
+const POW256: [u128; 16] = [
+    0x1, 0x100, 0x10000, 0x1000000, 0x100000000, 0x10000000000, 0x1000000000000, 0x100000000000000,
+    0x10000000000000000, 0x1000000000000000000, 0x100000000000000000000, 0x10000000000000000000000,
+    0x1000000000000000000000000, 0x100000000000000000000000000, 0x10000000000000000000000000000,
+    0x1000000000000000000000000000000,
+];
+
+/// The 16 bytes held by little-endian words `w`, read as a big-endian integer.
+#[inline(always)]
+fn blake_words_be(a: u32, b: u32, c: u32, d: u32) -> u128 {
+    let le: felt252 = a.into()
+        + b.into() * 0x100000000
+        + c.into() * 0x10000000000000000
+        + d.into() * 0x1000000000000000000000000;
+    u128_byte_reverse(le.try_into().unwrap())
+}
+
+type Q112 = BoundedInt<0, 0xffffffffffffffffffffffffffff>;
+type Q80 = BoundedInt<0, 0xffffffffffffffffffff>;
+type Q48 = BoundedInt<0, 0xffffffffffff>;
+impl DivRemU128ByPow16 of DivRemHelper<u128, Pow16> {
+    type DivT = Q112;
+    type RemT = B16;
+}
+impl DivRemQ112ByPow32 of DivRemHelper<Q112, Pow32> {
+    type DivT = Q80;
+    type RemT = W32;
+}
+impl DivRemQ80ByPow32 of DivRemHelper<Q80, Pow32> {
+    type DivT = Q48;
+    type RemT = W32;
+}
+impl DivRemQ48ByPow32 of DivRemHelper<Q48, Pow32> {
+    type DivT = B16;
+    type RemT = W32;
+}
+
+/// The little-endian words of the 16 big-endian bytes of `v` placed at a 2-byte offset:
+/// `(lo, w1, w2, w3, hi)` where `lo` is the high half of the first word, `w1..w3` are whole
+/// words and `hi` is the low half of the fifth word.
+#[inline(always)]
+fn blake_be_shifted(v: u128) -> (B16, u32, u32, u32, B16) {
+    let rev = u128_byte_reverse(v);
+    let (q, lo) = bounded_int_div_rem(rev, POW16_NZ);
+    let (q, w1) = bounded_int_div_rem(q, POW32_NZ);
+    let (q, w2) = bounded_int_div_rem(q, POW32_NZ);
+    let (hi, w3) = bounded_int_div_rem(q, POW32_NZ);
+    (lo, upcast(w1), upcast(w2), upcast(w3), hi)
+}
+
+/// `H_msg` for BLAKE2s at word level, hashing the same bytes as the byte-level definition:
+/// `MGF1(R || PK.seed || BLAKE2s(R || PK.seed || PK.root || 0x00 || 0x00 || M), m)` with `M`
+/// the 32-byte big-endian encoding of `message_hash`. The MGF1 seed block is compressed once
+/// and finalized once per counter.
+fn blake_h_msg<P, +SlhParams<P>>(
+    r: Hash, pk_seed: Hash, pk_root: Hash, message_hash: felt252,
+) -> (u256, u128) {
+    let [r0, r1, r2, r3] = r;
+    let [s0, s1, s2, s3] = pk_seed;
+    let [t0, t1, t2, t3] = pk_root;
+    let m: u256 = message_hash.into();
+    let (h_lo, h1, h2, h3, h_hi) = blake_be_shifted(m.high);
+    let (l_lo, l1, l2, l3, l_hi) = blake_be_shifted(m.low);
+    // 48 + 34 = 82 bytes: one full block and 18 bytes.
+    let state = blake2s_compress(
+        BoxTrait::new(BLAKE2S_256_INIT),
+        64,
+        BoxTrait::new(
+            [r0, r1, r2, r3, s0, s1, s2, s3, t0, t1, t2, t3, join16(h_lo, 0), h1, h2, h3],
+        ),
+    );
+    let inner = blake2s_finalize(
+        state,
+        82,
+        BoxTrait::new(
+            [join16(l_lo, h_hi), l1, l2, l3, upcast(l_hi), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ),
+    )
+        .unbox();
+    let [i0, i1, i2, i3, i4, i5, i6, i7] = inner;
+    // MGF1 seed: R || PK.seed || inner (64 bytes), then the 4-byte big-endian counter.
+    let seed = blake2s_compress(
+        BoxTrait::new(BLAKE2S_256_INIT),
+        64,
+        BoxTrait::new([r0, r1, r2, r3, s0, s1, s2, s3, i0, i1, i2, i3, i4, i5, i6, i7]),
+    );
+    let out0 = blake2s_finalize(seed, 68, BoxTrait::new([0; 16])).unbox();
+    let [o0, o1, o2, o3, o4, o5, o6, o7] = out0;
+    let d = u256 { high: blake_words_be(o0, o1, o2, o3), low: blake_words_be(o4, o5, o6, o7) };
+    let md_bytes = SlhParams::<P>::MD_BYTES;
+    let tail_bytes = SlhParams::<P>::TAIL_BYTES;
+    let rest_bytes = 32 - md_bytes;
+    let div: u256 = (*POW256.span()[rest_bytes]).into();
+    let (md, rest) = DivRem::div_rem(d, div.try_into().unwrap());
+    let rest = rest.low;
+    let tail = if rest_bytes >= tail_bytes {
+        rest / *POW256.span()[rest_bytes - tail_bytes]
+    } else {
+        let extra = tail_bytes - rest_bytes;
+        let out1 = blake2s_finalize(
+            seed, 68, BoxTrait::new([0x1000000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        )
+            .unbox();
+        let [p0, p1, p2, p3, _, _, _, _] = out1;
+        let next = blake_words_be(p0, p1, p2, p3);
+        rest * *POW256.span()[extra] + next / *POW256.span()[16 - extra]
+    };
+    (md, tail)
+}
+
 impl Blake2sBytes of ByteHash<Blake2sBackend> {
     fn hash_bytes(data: Span<u8>) -> [u32; 8] {
         let mut words: Array<u32> = array![];
@@ -1067,13 +1179,15 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     type Ctx = Box<[u32; 8]>;
     /// ADRSc words 0..3 (little-endian).
     type Base = [u32; 4];
-    type Msg = Span<u8>;
+    /// The message hash itself; `H_msg` hashes its 32-byte big-endian encoding after the
+    /// two zero bytes of the pure interface.
+    type Msg = felt252;
     fn fused_wots<P, +SlhParams<P>>() -> bool {
         SlhParams::<P>::W == 16
     }
 
-    fn encode_message(message_hash: felt252) -> Span<u8> {
-        pure_message(message_hash)
+    fn encode_message(message_hash: felt252) -> felt252 {
+        message_hash
     }
 
     fn decode(f: felt252) -> Option<Hash> {
@@ -1187,11 +1301,9 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     }
 
     fn h_msg<P, +SlhParams<P>>(
-        r: Hash, pk_seed: Hash, pk_root: Hash, msg: @Span<u8>,
+        r: Hash, pk_seed: Hash, pk_root: Hash, msg: @felt252,
     ) -> (u256, u128) {
-        byte_h_msg::<
-            Blake2sBackend,
-        >(r, pk_seed, pk_root, *msg, SlhParams::<P>::MD_BYTES, SlhParams::<P>::TAIL_BYTES)
+        blake_h_msg::<P>(r, pk_seed, pk_root, *msg)
     }
 
     fn wots_msg(v: Hash) -> u128 {
