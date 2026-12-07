@@ -10,6 +10,7 @@
 
 pub mod ecdsa_stark;
 pub mod falcon_512;
+pub mod hss;
 pub mod slh_dsa;
 
 /// Minimal account-validation surface every benchmark account exposes.

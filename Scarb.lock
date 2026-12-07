@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqbench_hss"
+version = "0.1.0"
+dependencies = [
+ "corelib_imports",
+ "snforge_std",
+]
+
+[[package]]
 name = "pqbench_interface"
 version = "0.1.0"
 
@@ -88,6 +96,7 @@ dependencies = [
  "openzeppelin_testing",
  "pqbench_ecdsa_stark",
  "pqbench_falcon_512",
+ "pqbench_hss",
  "pqbench_interface",
  "pqbench_slh_dsa",
  "snforge_std",
