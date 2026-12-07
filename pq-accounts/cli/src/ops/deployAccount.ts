@@ -1,5 +1,6 @@
 import { hash } from "starknet";
-import { createAccount } from "../starknet.js";
+import { createAccount, createProvider } from "../starknet.js";
+import { statefulFee } from "./stateful.js";
 import type { Felt, PqSignatureScheme, SignerMaterial } from "../schemes/types.js";
 
 export type DeployAccountResult = {
@@ -34,13 +35,25 @@ export async function deployPqAccount(params: {
     scheme: params.scheme,
     signer: await params.scheme.createStarknetSigner({ signer: params.signerMaterial })
   });
+  const payload = {
+    classHash: params.classHash,
+    addressSalt: params.salt,
+    constructorCalldata,
+    contractAddress: address
+  };
+  if (params.scheme.stateful) {
+    // A signed estimate would spend a one-time key: estimate with SKIP_VALIDATE (no
+    // signature) and add the validation it skipped.
+    const fee = await statefulFee({
+      provider: createProvider(params.rpcUrl),
+      estimate: () => account.estimateAccountDeployFee(payload, { skipValidate: true }),
+      backup: false
+    });
+    const response = await account.deployAccount(payload, { resourceBounds: fee.resourceBounds });
+    return { address, transactionHash: response.transaction_hash, constructorCalldata };
+  }
   const response = await account.deployAccount(
-    {
-      classHash: params.classHash,
-      addressSalt: params.salt,
-      constructorCalldata,
-      contractAddress: address
-    },
+    payload,
     // Fee estimation must run the verifier: the default SKIP_VALIDATE estimate would
     // under-provision l2 gas for validation-heavy accounts.
     { skipValidate: false }

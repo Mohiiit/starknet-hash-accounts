@@ -11,6 +11,12 @@ starknet.workspace = true
 pqbench_interface.workspace = true
 pqbench_ecdsa_stark = { path = "../../crates/ecdsa_stark" }
 pqbench_falcon_512 = { path = "../../crates/falcon_512" }
+pqbench_slh_dsa = { path = "../../crates/slh_dsa" }
+pqbench_hss = { path = "../../crates/hss" }
+
+[dev-dependencies]
+snforge_std.workspace = true
+assert_macros.workspace = true
 
 [[target.starknet-contract]]
 allowed-libfuncs-list.name = "experimental"

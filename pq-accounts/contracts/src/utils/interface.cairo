@@ -65,3 +65,60 @@ pub trait IFeltArrayPublicKey<TState> {
     /// Returns the public key felts used by the account verifier.
     fn get_public_key(self: @TState) -> Array<felt252>;
 }
+
+/// Protocol and SNIP-6 entrypoints of the stateful ratchet account. Validation writes the
+/// next ratchet state, so the validation entrypoints take `ref self`.
+#[starknet::interface]
+pub trait IRatchetAccount<TState> {
+    /// Executes calls forwarded by the account after protocol validation succeeds.
+    fn __execute__(self: @TState, calls: Array<Call>);
+
+    /// Validates an invoke transaction and moves the ratchet to the signed next slot (a
+    /// ratchet signature), or retires the ratchet (a backup signature on a rotation).
+    fn __validate__(ref self: TState, calls: Array<Call>) -> felt252;
+
+    /// Validates a declare transaction with a ratchet signature and moves the ratchet.
+    fn __validate_declare__(ref self: TState, class_hash: felt252) -> felt252;
+
+    /// Validates a deploy-account transaction with a ratchet signature from slot 0, after the
+    /// constructor has stored the key, and moves the ratchet to slot 1.
+    fn __validate_deploy__(
+        ref self: TState,
+        class_hash: felt252,
+        contract_address_salt: felt252,
+        id: felt252,
+        root: felt252,
+        backup_seed: felt252,
+        backup_root: felt252,
+    ) -> felt252;
+
+    /// Verifies an off-chain message signature `[TAG_MESSAGE, SLH-DSA signature]` made by
+    /// the backup key over the domain-separated digest of `hash`. Never accepts a ratchet or
+    /// transaction signature.
+    fn is_valid_signature(self: @TState, hash: felt252, signature: Array<felt252>) -> felt252;
+
+    /// Reports support for SRC5 and SNIP-6 account interfaces.
+    fn supports_interface(self: @TState, interface_id: felt252) -> bool;
+}
+
+/// Ratchet key management: state readers and the backup-only rotation.
+#[starknet::interface]
+pub trait IRatchetKeys<TState> {
+    /// The root of the current slot and the slot number (`RETIRED_SLOT` when retired).
+    fn ratchet_state(self: @TState) -> pqbench_hss::ratchet::RatchetState;
+
+    /// The current ratchet identifier `I`; its top 32 bits are the epoch.
+    fn ratchet_id(self: @TState) -> felt252;
+
+    /// The SLH-DSA-128s BLAKE2s backup key `[PK.seed, PK.root]`.
+    fn backup_key(self: @TState) -> Array<felt252>;
+
+    /// The digest the backup key signs for an off-chain message `hash` on this account.
+    fn message_digest(self: @TState, hash: felt252) -> felt252;
+
+    /// Installs a new ratchet `(id, root)` at slot 0. Requires the account itself as the
+    /// caller and a retired ratchet, which only a backup-key signature leaves in validate.
+    /// The epoch of `id` must be strictly higher than the current one, and `id` and `root`
+    /// must be below 2^128.
+    fn rotate_ratchet(ref self: TState, id: felt252, root: felt252);
+}

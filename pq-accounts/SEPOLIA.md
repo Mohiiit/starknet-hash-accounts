@@ -9,6 +9,10 @@ funds (see [Mainnet](#mainnet)).
 > **Never use the committed demo key on a public network** — its private material is
 > public. Generate your own key (step 1).
 
+> The stateful `ratchet-blake2s` account is devnet-only here: its signer refuses
+> non-loopback RPC endpoints unless given `--allow-remote-rpc`, and the steps below
+> describe the stateless schemes. See [the ratchet section](USAGE.md#stateful-ratchet-account-ratchet-blake2s).
+
 This assumes the one-time setup and the `pq-accounts` alias from the
 [quickstart](USAGE.md#quickstart-devnet): the toolchain, the `.venv`, and the built
 contracts and CLI.

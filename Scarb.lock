@@ -22,7 +22,10 @@ version = "0.1.0"
 dependencies = [
  "pqbench_ecdsa_stark",
  "pqbench_falcon_512",
+ "pqbench_hss",
  "pqbench_interface",
+ "pqbench_slh_dsa",
+ "snforge_std",
 ]
 
 [[package]]

@@ -57,6 +57,21 @@ export function falconSignerMaterial(falconPy: string, keyFile: string): SignerM
   };
 }
 
+/** External signer from PQ_SIGNER_COMMAND and PQ_SIGNER_ARGS (a JSON array of strings),
+ * for schemes without a bundled signer, such as the SLH-DSA accounts. */
+export function envSignerCommand(): SignerMaterial | undefined {
+  const command = process.env.PQ_SIGNER_COMMAND;
+  if (!command) {
+    return undefined;
+  }
+  const raw = process.env.PQ_SIGNER_ARGS;
+  const args: unknown = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) {
+    throw new Error("PQ_SIGNER_ARGS must be a JSON array of strings.");
+  }
+  return { kind: "external-command", command, args };
+}
+
 /** Resolves signing material from flags, falling back to PQ_* environment variables.
  * Precedence: --signer-command > --private-key (or PQ_PRIVATE_KEY) > the bundled
  * Falcon signer via --falcon-py/--falcon-key (or PQ_FALCON_PY/PQ_FALCON_KEY). */

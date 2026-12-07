@@ -9,12 +9,20 @@
 //   PQ_PRIVATE_KEY         private key for ecdsa-stark
 //   PQ_FUNDER_ADDRESS/_PRIVATE_KEY  funded account for declarations off-devnet
 //   PQ_PYTHON              python executable for the bundled signer (default python3)
+//   PQ_SIGNER_COMMAND      external signer for schemes without a bundled signer (e.g. SLH-DSA)
+//   PQ_SIGNER_ARGS         its arguments, as a JSON array of strings
+//
+// Locked mode. When PQ_SCHEME is a stateful scheme (ratchet-blake2s), the server serves that
+// one scheme against the one PQ_RPC endpoint: no tool takes a `scheme` or `rpc` argument, the
+// raw `sign_hash` tool is not registered, `execute` refuses calls to the account itself, and
+// the ratchet tools (`ratchet_status`, `ratchet_rotate`) are added. A model can then neither
+// point the signer at another chain nor make it sign a hash it did not build from calls.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { createProvider } from "./starknet.js";
-import { demoKeyPath, falconSignerMaterial, parseSignerOptions } from "./options.js";
+import { demoKeyPath, envSignerCommand, falconSignerMaterial, parseSignerOptions } from "./options.js";
 import { listSchemes, resolveScheme } from "./schemes/registry.js";
 import type { SignerMaterial } from "./schemes/types.js";
 import { mint, predeployedAccounts, resolveFunder } from "./devnet.js";
@@ -23,16 +31,20 @@ import { computeAccountAddress, deployPqAccount } from "./ops/deployAccount.js";
 import { executeCalls } from "./ops/execute.js";
 import { accountStatus } from "./ops/status.js";
 import { quickstart } from "./ops/quickstart.js";
+import { ratchetRotate, ratchetStatus } from "./ops/ratchet.js";
 
 const DEFAULT_RPC = process.env.PQ_RPC ?? "http://127.0.0.1:5050/rpc";
 const DEFAULT_SCHEME = process.env.PQ_SCHEME ?? "falcon-512-shake";
+/** A stateful default scheme locks the scheme and the RPC endpoint to the environment. */
+const LOCKED = resolveScheme(DEFAULT_SCHEME, true).stateful === true;
 
 /** Signing material from the PQ_* environment, per scheme family. */
 function envSigner(schemeKey: string): SignerMaterial {
   if (schemeKey.startsWith("falcon") && process.env.PQ_FALCON_PY) {
     return falconSignerMaterial(process.env.PQ_FALCON_PY, process.env.PQ_FALCON_KEY ?? demoKeyPath());
   }
-  return parseSignerOptions({});
+  const external = schemeKey.startsWith("ecdsa") ? undefined : envSignerCommand();
+  return external ?? parseSignerOptions({});
 }
 
 function ok(value: unknown) {
@@ -46,6 +58,27 @@ function fail(error: unknown) {
 
 const rpcArg = z.string().url().optional().describe(`JSON-RPC endpoint (default ${DEFAULT_RPC})`);
 const schemeArg = z.string().optional().describe(`scheme key (default ${DEFAULT_SCHEME})`);
+/** The `rpc` and `scheme` arguments, absent in locked mode. */
+const rpcShape: Record<string, typeof rpcArg> = LOCKED ? {} : { rpc: rpcArg };
+const schemeShape: Record<string, typeof schemeArg> = LOCKED ? {} : { scheme: schemeArg };
+
+type Overrides = { rpc?: string; scheme?: string };
+
+/** The RPC endpoint of a call: the environment's in locked mode; otherwise the `rpc`
+ * argument, which a stateful scheme refuses. */
+function rpcOf(args: Overrides): string {
+  if (LOCKED || !args.rpc) {
+    return DEFAULT_RPC;
+  }
+  if (resolveScheme(args.scheme ?? DEFAULT_SCHEME, true).stateful) {
+    throw new Error("a stateful scheme only uses the configured PQ_RPC endpoint; drop the rpc argument.");
+  }
+  return args.rpc;
+}
+
+function schemeOf(args: Overrides) {
+  return resolveScheme(LOCKED ? DEFAULT_SCHEME : (args.scheme ?? DEFAULT_SCHEME), true);
+}
 
 const server = new McpServer({ name: "pq-accounts", version: "0.1.0" });
 
@@ -68,11 +101,11 @@ server.registerTool(
   "account_status",
   {
     description: "Report deployment state, class hash, nonce, and STRK balance of an account address.",
-    inputSchema: { address: z.string().describe("account address"), rpc: rpcArg }
+    inputSchema: { address: z.string().describe("account address"), ...rpcShape }
   },
-  async ({ address, rpc }) => {
+  async (args: Overrides & { address: string }) => {
     try {
-      return ok(await accountStatus(createProvider(rpc ?? DEFAULT_RPC), address));
+      return ok(await accountStatus(createProvider(rpcOf(args)), args.address));
     } catch (error) {
       return fail(error);
     }
@@ -84,12 +117,12 @@ server.registerTool(
   {
     description:
       "Declare a scheme's account class with a funded account (devnet predeployed funder by default). Idempotent.",
-    inputSchema: { scheme: schemeArg, rpc: rpcArg }
+    inputSchema: { ...schemeShape, ...rpcShape }
   },
-  async ({ scheme, rpc }) => {
+  async (args: Overrides) => {
     try {
-      const rpcUrl = rpc ?? DEFAULT_RPC;
-      const resolved = resolveScheme(scheme ?? DEFAULT_SCHEME, true);
+      const rpcUrl = rpcOf(args);
+      const resolved = schemeOf(args);
       const funder = await resolveFunder(rpcUrl);
       return ok(
         await ensureDeclared({
@@ -113,15 +146,16 @@ server.registerTool(
       "declares the class and prefunds via devnet mint when needed, then sends the deploy-account " +
       "transaction (validated on-chain by the scheme's verifier).",
     inputSchema: {
-      scheme: schemeArg,
+      ...schemeShape,
       salt: z.string().optional().describe("deployment salt (default: random)"),
-      rpc: rpcArg
+      ...rpcShape
     }
   },
-  async ({ scheme, salt, rpc }) => {
+  async (args: Overrides & { salt?: string }) => {
     try {
-      const rpcUrl = rpc ?? DEFAULT_RPC;
-      const resolved = resolveScheme(scheme ?? DEFAULT_SCHEME, true);
+      const salt = args.salt;
+      const rpcUrl = rpcOf(args);
+      const resolved = schemeOf(args);
       const material = envSigner(resolved.key);
       const provider = createProvider(rpcUrl);
       const funder = await resolveFunder(rpcUrl);
@@ -166,14 +200,18 @@ server.registerTool(
       to: z.string().describe("target contract address"),
       entrypoint: z.string().describe("target entrypoint name, e.g. transfer"),
       calldata: z.array(z.string()).default([]).describe("call calldata felts"),
-      scheme: schemeArg,
-      rpc: rpcArg
+      ...schemeShape,
+      ...rpcShape
     }
   },
-  async ({ account, to, entrypoint, calldata, scheme, rpc }) => {
+  async (args: Overrides & { account: string; to: string; entrypoint: string; calldata: string[] }) => {
     try {
-      const rpcUrl = rpc ?? DEFAULT_RPC;
-      const resolved = resolveScheme(scheme ?? DEFAULT_SCHEME, true);
+      const { account, to, entrypoint, calldata } = args;
+      const rpcUrl = rpcOf(args);
+      const resolved = schemeOf(args);
+      if (resolved.stateful && BigInt(to) === BigInt(account)) {
+        throw new Error("execute does not call the account itself for a stateful scheme; use ratchet_rotate to rotate.");
+      }
       const result = await executeCalls({
         rpcUrl,
         scheme: resolved,
@@ -189,7 +227,7 @@ server.registerTool(
   }
 );
 
-server.registerTool(
+if (!LOCKED) server.registerTool(
   "sign_hash",
   {
     description: "Sign a transaction hash with the configured signer and return the signature felts.",
@@ -197,7 +235,7 @@ server.registerTool(
   },
   async ({ hash, scheme }) => {
     try {
-      const resolved = resolveScheme(scheme ?? DEFAULT_SCHEME, true);
+      const resolved = schemeOf({ scheme });
       return ok({
         scheme: resolved.key,
         signature: await resolved.signHash({ hash, signer: envSigner(resolved.key) })
@@ -215,12 +253,13 @@ server.registerTool(
     inputSchema: {
       address: z.string().describe("recipient address"),
       strk: z.number().int().positive().default(1000).describe("amount in whole STRK"),
-      rpc: rpcArg
+      ...rpcShape
     }
   },
-  async ({ address, strk, rpc }) => {
+  async (args: Overrides & { address: string; strk: number }) => {
     try {
-      await mint(rpc ?? DEFAULT_RPC, address, BigInt(strk) * 10n ** 18n);
+      const { address, strk } = args;
+      await mint(rpcOf(args), address, BigInt(strk) * 10n ** 18n);
       return ok({ minted: `${strk} STRK`, address });
     } catch (error) {
       return fail(error);
@@ -235,14 +274,14 @@ server.registerTool(
       "Devnet golden path in one call: declare the scheme's account class, prefund the derived " +
       "address, deploy the account, and send one STRK transfer. Returns transaction hashes plus " +
       "the gas and fee each on-chain step consumed.",
-    inputSchema: { scheme: schemeArg, rpc: rpcArg }
+    inputSchema: { ...schemeShape, ...rpcShape }
   },
-  async ({ scheme, rpc }) => {
+  async (args: Overrides) => {
     try {
       const steps: string[] = [];
       const result = await quickstart({
-        rpcUrl: rpc ?? DEFAULT_RPC,
-        schemeKey: scheme ?? DEFAULT_SCHEME,
+        rpcUrl: rpcOf(args),
+        schemeKey: schemeOf(args).key,
         log: (line) => steps.push(line)
       });
       return ok({ steps, ...result });
@@ -251,6 +290,51 @@ server.registerTool(
     }
   }
 );
+
+if (LOCKED) {
+  server.registerTool(
+    "ratchet_status",
+    {
+      description:
+        "Show the ratchet wallet's state from its signer: the bound account, the on-chain epoch and slot, " +
+        "whether the ratchet is retired, and how many of the slot's 8 one-time keys were already released."
+    },
+    async () => {
+      try {
+        const resolved = schemeOf({});
+        return ok(await ratchetStatus({ scheme: resolved, signerMaterial: envSigner(resolved.key) }));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "ratchet_rotate",
+    {
+      description:
+        "Rotate the ratchet account with its SLH-DSA backup key to the next epoch. The signer derives the new key " +
+        "itself. Use it when the signer reports lost state, a retired ratchet or an exhausted slot. Costs far more " +
+        "gas than a normal transaction.",
+      inputSchema: { account: z.string().describe("ratchet account address") }
+    },
+    async ({ account }) => {
+      try {
+        const resolved = schemeOf({});
+        const result = await ratchetRotate({
+          rpcUrl: DEFAULT_RPC,
+          scheme: resolved,
+          signerMaterial: envSigner(resolved.key),
+          accountAddress: account
+        });
+        const receipt = await createProvider(DEFAULT_RPC).waitForTransaction(result.transactionHash);
+        return ok({ scheme: resolved.key, ...result, receipt });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+}
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
