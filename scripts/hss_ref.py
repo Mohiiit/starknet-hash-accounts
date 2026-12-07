@@ -6,6 +6,9 @@ One code path, parameterised by the hash backend and by n:
   - backend "sha256": SHA-256 truncated to n bytes. With n = 32 this is RFC 8554
     (LMS_SHA256_M32_H*, LMOTS_SHA256_N32_W*); with n = 24 it is NIST SP 800-208's
     SHA-256/192. Validated against RFC 8554 Appendix F (see `selftest_rfc`).
+  - backend "shake256": the first n bytes of SHAKE256 (FIPS 202). With n = 24 this is
+    SHAKE256/192, the hash of NIST SP 800-208's LMOTS_SHAKE_N24_W* and LMS_SHAKE_M24_H*
+    sets (also RFC 9858); with n = 32, SHAKE256/256. Validated against RFC 9858 Appendix A.
   - backend "blake2s": BLAKE2s-256 (hashlib.blake2s, unkeyed, 32-byte digest) truncated to
     n bytes, hashing exactly the same byte strings. NON-STANDARD.
 
@@ -50,23 +53,35 @@ def u8(x):
 def make_hash(backend, n):
     if backend == "sha256":
         return lambda data: hashlib.sha256(data).digest()[:n]
+    if backend == "shake256":
+        return lambda data: hashlib.shake_256(data).digest(n)
     if backend == "blake2s":
         return lambda data: hashlib.blake2s(data).digest()[:n]
     raise ValueError(backend)
 
 
-class Counter:
-    """Counts hash-function calls (each one is one BLAKE2s/SHA-256 call; the compression
-    count is reported separately where it differs)."""
+def blocks(backend, nbytes):
+    """Compression-function calls for one hash of `nbytes` bytes: 136-byte Keccak-f[1600]
+    blocks for SHAKE256 (padding needs at least one byte), 64-byte blocks for SHA-256 (padding
+    needs 9 bytes) and for BLAKE2s (a final partial block included)."""
+    if backend == "shake256":
+        return nbytes // 136 + 1
+    if backend == "sha256":
+        return (nbytes + 9 + 63) // 64
+    return max(1, (nbytes + 63) // 64)
 
-    def __init__(self):
+
+class Counter:
+    """Counts hash-function calls and compression-function calls (see `blocks`)."""
+
+    def __init__(self, backend="blake2s"):
+        self.backend = backend
         self.calls = 0
         self.compressions = 0
 
     def add(self, nbytes):
         self.calls += 1
-        # BLAKE2s: one compression per 64-byte block, a final partial block included.
-        self.compressions += max(1, (nbytes + 63) // 64)
+        self.compressions += blocks(self.backend, nbytes)
 
 
 @dataclass(frozen=True)
@@ -276,20 +291,28 @@ class Hss:
 
 
 # ---- RFC 8554 byte-level parsing (for the Appendix F vectors) ---------------------------------
-RFC_LMOTS = {1: (32, 1), 2: (32, 2), 3: (32, 4), 4: (32, 8)}
-RFC_LMS = {5: (32, 5), 6: (32, 10), 7: (32, 15), 8: (32, 20), 9: (32, 25)}
+# typecode -> (hash backend, n, w): RFC 8554 Section 4.1 and NIST SP 800-208 Table 1 (= RFC 9858).
+RFC_LMOTS = {}
+# typecode -> (hash backend, m, h): RFC 8554 Section 5.1 and NIST SP 800-208 Table 2.
+RFC_LMS = {}
+for _base, _backend, _n in ((0x01, "sha256", 32), (0x05, "sha256", 24), (0x09, "shake256", 32), (0x0D, "shake256", 24)):
+    for _k, _w in enumerate((1, 2, 4, 8)):
+        RFC_LMOTS[_base + _k] = (_backend, _n, _w)
+for _base, _backend, _m in ((0x05, "sha256", 32), (0x0A, "sha256", 24), (0x0F, "shake256", 32), (0x14, "shake256", 24)):
+    for _k, _h in enumerate((5, 10, 15, 20, 25)):
+        RFC_LMS[_base + _k] = (_backend, _m, _h)
 
 
 def parse_lms_pub(b):
     lms_t, ots_t = struct.unpack(">II", b[:8])
-    n, h = RFC_LMS[lms_t]
+    _, n, h = RFC_LMS[lms_t]
     return lms_t, ots_t, b[8:24], b[24 : 24 + n], 24 + n
 
 
 def parse_lms_sig(b, lms_t):
     q = struct.unpack(">I", b[:4])[0]
     ots_t = struct.unpack(">I", b[4:8])[0]
-    n, w = RFC_LMOTS[ots_t]
+    _, n, w = RFC_LMOTS[ots_t]
     ots = OtsParams(n, w, typecode=ots_t)
     off = 8
     C = b[off : off + n]
@@ -299,14 +322,14 @@ def parse_lms_sig(b, lms_t):
     t2 = struct.unpack(">I", b[off : off + 4])[0]
     off += 4
     assert t2 == lms_t
-    n2, h = RFC_LMS[lms_t]
+    _, n2, h = RFC_LMS[lms_t]
     path = [b[off + i * n : off + (i + 1) * n] for i in range(h)]
     off += h * n
     return {"q": q, "C": C, "y": y, "path": path}, ots, LmsParams(h, ots, lms_t), off
 
 
-def hss_verify_bytes(pub, sig, message, backend="sha256"):
-    """RFC 8554 Section 6.3 on raw bytes."""
+def hss_verify_bytes(pub, sig, message):
+    """RFC 8554 Section 6.3 on raw bytes; the hash of each level follows its typecodes."""
     L = struct.unpack(">I", pub[:4])[0]
     nspk = struct.unpack(">I", sig[:4])[0]
     if nspk + 1 != L:
@@ -315,8 +338,14 @@ def hss_verify_bytes(pub, sig, message, backend="sha256"):
     off = 4
     for i in range(nspk + 1):
         lms_t, ots_t, I, root, _ = parse_lms_pub(key)
-        s, ots, lms, used = parse_lms_sig(sig[off:], lms_t)
+        try:
+            s, ots, lms, used = parse_lms_sig(sig[off:], lms_t)
+        except (AssertionError, KeyError, struct.error):
+            return False
         if ots.typecode != ots_t:
+            return False
+        backend = RFC_LMS[lms_t][0]
+        if RFC_LMOTS[ots_t][0] != backend or RFC_LMOTS[ots_t][1] != lms.n:
             return False
         off += used
         if i < nspk:
