@@ -6,6 +6,9 @@ import { listSchemes, resolveScheme } from "./schemes/registry.js";
 import { resolveFunder } from "./devnet.js";
 import { ensureDeclared } from "./ops/declare.js";
 import { computeAccountAddress } from "./ops/deployAccount.js";
+import { executeCalls } from "./ops/execute.js";
+import { ratchetRotate, ratchetStatus } from "./ops/ratchet.js";
+import { statefulFee } from "./ops/stateful.js";
 import { accountStatus } from "./ops/status.js";
 import { quickstart } from "./ops/quickstart.js";
 import { serveWallet } from "./serve.js";
@@ -148,6 +151,18 @@ withSchemeOptions(program.command("execute"))
       }
     ) => {
       const { scheme, signerMaterial, starknetSigner } = await resolveSigner(options);
+      if (scheme.stateful) {
+        const result = await executeCalls({
+          rpcUrl: options.rpc,
+          scheme,
+          signerMaterial,
+          accountAddress: parseFelt(options.account, "--account"),
+          calls: [buildCall(parseFelt(options.to, "--to"), options.entrypoint, parseFeltList(options.calldata, "--calldata"))],
+          nonce: options.nonce ? parseFelt(options.nonce, "--nonce") : undefined
+        });
+        printJson({ scheme: scheme.key, ...result });
+        return;
+      }
       const account = await createAccount({
         rpcUrl: options.rpc,
         accountAddress: parseFelt(options.account, "--account"),
@@ -215,19 +230,31 @@ withSchemeOptions(program.command("deploy-account"))
       const constructorCalldata = explicitConstructorCalldata.length === 0
         ? scheme.constructorCalldata(derivedPublicKey)
         : explicitConstructorCalldata;
+      const payload = {
+        classHash: parseFelt(options.classHash, "--class-hash"),
+        addressSalt: parseFelt(options.addressSalt, "--address-salt"),
+        constructorCalldata,
+        contractAddress: options.contractAddress ? parseFelt(options.contractAddress, "--contract-address") : undefined
+      };
       const response = await account.deployAccount(
-        {
-          classHash: parseFelt(options.classHash, "--class-hash"),
-          addressSalt: parseFelt(options.addressSalt, "--address-salt"),
-          constructorCalldata,
-          contractAddress: options.contractAddress ? parseFelt(options.contractAddress, "--contract-address") : undefined
-        },
-        {
-          version: options.version ? parseFelt(options.version, "--version") : undefined,
-          // Fee estimation must run the verifier: a SKIP_VALIDATE estimate would
-          // under-provision l2 gas for validation-heavy accounts.
-          skipValidate: false
-        }
+        payload,
+        scheme.stateful
+          ? {
+              // A signed estimate would spend a one-time key: estimate without a signature.
+              resourceBounds: (
+                await statefulFee({
+                  provider: createProvider(options.rpc),
+                  estimate: () => account.estimateAccountDeployFee(payload, { skipValidate: true }),
+                  backup: false
+                })
+              ).resourceBounds
+            }
+          : {
+              version: options.version ? parseFelt(options.version, "--version") : undefined,
+              // Fee estimation must run the verifier: a SKIP_VALIDATE estimate would
+              // under-provision l2 gas for validation-heavy accounts.
+              skipValidate: false
+            }
       );
       printJson({
         scheme: scheme.key,
@@ -239,6 +266,50 @@ withSchemeOptions(program.command("deploy-account"))
       });
     }
   );
+
+withSchemeOptions(program.command("ratchet-rotate"))
+  .description(
+    "Rotate a ratchet account with its backup key to the next epoch (the recovery path after a lost " +
+      "signer state, a retired ratchet or an exhausted slot)."
+  )
+  .option("--rpc <url>", "Starknet JSON-RPC endpoint. Env: PQ_RPC.", defaultRpc())
+  .requiredOption("--account <address>", "Ratchet account address.")
+  .action(async (options: CommonSignerOptions & { rpc: string; account: string }) => {
+    const { scheme, signerMaterial } = await resolveSigner(options);
+    printJson(
+      await ratchetRotate({
+        rpcUrl: options.rpc,
+        scheme,
+        signerMaterial,
+        accountAddress: parseFelt(options.account, "--account")
+      })
+    );
+  });
+
+withSchemeOptions(program.command("ratchet-status"))
+  .description("Show the ratchet signer's state: bound account, on-chain epoch and slot, keys released in the slot.")
+  .option("--account <address>", "Ratchet account address (defaults to the signer's bound account).")
+  .action(async (options: CommonSignerOptions & { account?: string }) => {
+    const { scheme, signerMaterial } = await resolveSigner(options);
+    printJson(await ratchetStatus({ scheme, signerMaterial, accountAddress: options.account }));
+  });
+
+withSchemeOptions(program.command("sign-message"))
+  .description(
+    "Sign an off-chain (SNIP-12) message hash for is_valid_signature, for schemes with a separate message " +
+      "key (the ratchet's backup key, over a domain-separated digest)."
+  )
+  .requiredOption("--account <address>", "Account the message is signed for.")
+  .requiredOption("--hash <felt>", "Message hash (for example a SNIP-12 typed-data hash).")
+  .action(async (options: CommonSignerOptions & { account: string; hash: string }) => {
+    const { scheme, signerMaterial } = await resolveSigner(options);
+    if (!scheme.signMessage) {
+      throw new Error(`${scheme.key} has no separate message signature; use sign-hash.`);
+    }
+    const accountAddress = parseFelt(options.account, "--account");
+    const hash = parseFelt(options.hash, "--hash");
+    printJson({ scheme: scheme.key, hash, signature: await scheme.signMessage({ hash, signer: signerMaterial, accountAddress }) });
+  });
 
 program
   .command("declare")

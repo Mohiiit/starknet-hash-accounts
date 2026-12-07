@@ -24,7 +24,14 @@ export type CreateStarknetSignerInput = {
 
 export type ExternalSignerRequest = {
   scheme: string;
-  action: "public-key" | "sign-hash" | "sign-transaction" | "sign-deploy-account";
+  action:
+    | "public-key"
+    | "sign-hash"
+    | "sign-transaction"
+    | "sign-deploy-account"
+    | "sign-message"
+    | "rotation-key"
+    | "status";
   payload: unknown;
 };
 
@@ -37,6 +44,13 @@ export type PqSignatureScheme = {
   publicKeyFelts: number | "variable";
   description: string;
   signerKinds: SignerMaterial["kind"][];
+  /** True for stateful (one-time-key) schemes such as the ratchet: their signer refuses raw
+   * hashes and signed fee estimates, so transactions are sent with resource bounds from a
+   * SKIP_VALIDATE estimate, and off-chain messages go through `signMessage`. */
+  stateful?: boolean;
+  /** Signs an off-chain (SNIP-12) message hash for `accountAddress`, for schemes whose
+   * message signatures differ from transaction signatures. */
+  signMessage?: (input: SignHashInput & { accountAddress: Felt }) => Promise<Felt[]>;
   publicKey: (input: CreateStarknetSignerInput) => Promise<Felt[]>;
   constructorCalldata: (publicKey: Felt[]) => Felt[];
   /** Signs a known Starknet transaction hash and returns verifier-ordered signature felts. */

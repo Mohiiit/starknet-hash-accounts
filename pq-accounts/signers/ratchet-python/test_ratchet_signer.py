@@ -33,10 +33,10 @@ class Chain:
         self.root = rs.felt(KEYS.root(1, 0))
         self.slot = 0
 
-    def set(self, epoch, slot):
+    def set(self, epoch, slot, keys=KEYS):
         self.deployed = True
-        self.ident = rs.felt(KEYS.ident(epoch))
-        self.root = rs.felt(KEYS.root(epoch, slot))
+        self.ident = rs.felt(keys.ident(epoch))
+        self.root = rs.felt(keys.root(epoch, slot))
         self.slot = slot
 
 
@@ -205,7 +205,7 @@ class SignerTest(unittest.TestCase):
         self.deploy()
         call = [{"contractAddress": hex(ADDRESS), "entrypoint": "rotate_ratchet", "calldata": ["0x1", "0x2"]}]
         code, _, err = self.run_signer("sign-transaction", {"hash": "0x1", "calls": call, "details": details()})
-        self.assertIn("next-epoch key", err)
+        self.assertIn("no rotation key prepared", err)
         self.chain.slot = rs.RETIRED_SLOT
         code, _, err = self.sign_tx(0x5)
         self.assertIn("retired", err)
@@ -224,6 +224,12 @@ class SignerTest(unittest.TestCase):
         self.assertIn("state lost", err)
         code, rk, _ = self.run_signer("rotation-key", {"address": hex(ADDRESS)}, state=restored)
         self.assertEqual(rk["epoch"], 2)
+        with open(restored) as f:
+            salts = json.load(f)["epoch_salts"]
+        self.assertEqual(len(bytes.fromhex(salts["2"])), 16)
+        new_keys = rs.Keys(MASTER, LABEL, CHAIN_ID, salts)
+        self.assertEqual(int(rk["id"], 16), rs.felt(new_keys.ident(2)))
+        self.assertNotEqual(int(rk["id"], 16), rs.felt(KEYS.ident(2)))
         call = [{"contractAddress": hex(ADDRESS), "entrypoint": "rotate_ratchet", "calldata": [rk["id"], rk["root"]]}]
         code, out, err = self.run_signer("sign-transaction", {"hash": "0xc0ffee", "calls": call, "details": details(2)},
                                          state=restored)
@@ -232,14 +238,30 @@ class SignerTest(unittest.TestCase):
         self.assertEqual((len(sig), sig[0]), (492, rs.TAG_BACKUP))
         _, pk = KEYS.backup()
         self.assertTrue(KEYS.slh.verify((0xC0FFEE).to_bytes(32, "big"), slh_bytes(sig[1:]), pk))
+        # A re-signed rotation (dropped first attempt) installs the same key.
+        code, rk2, _ = self.run_signer("rotation-key", {"address": hex(ADDRESS)}, state=restored)
+        self.assertEqual(rk2, rk)
         # Still no ratchet signature at epoch 1; after the rotation lands, epoch 2 signs.
         code, _, err = self.sign_tx(0xBBB, state=restored)
         self.assertIn("state lost", err)
-        self.chain.set(2, 0)
+        self.chain.set(2, 0, new_keys)
         code, out, err = self.sign_tx(0xDDD, nonce=3, state=restored)
         self.assertEqual(code, 0, err)
         self.assertEqual((out["epoch"], out["slot"], out["key"]), (2, 0, 0))
-        self.assert_valid(out, 2, 0, 0xDDD)
+        sig = [int(v, 16) for v in out["signature"]]
+        self.assertEqual(rs.root_from_sig(new_keys.ident(2), 0, sig, 0xDDD), new_keys.root(2, 0))
+        # The old device, still alive with the same seed, cannot sign in the new epoch.
+        code, _, err = self.sign_tx(0xEEE, nonce=3)
+        self.assertEqual(code, 2)
+        self.assertIn("differs", err)
+
+    def test_rotation_with_foreign_calldata_is_refused(self):
+        self.deploy()
+        code, rk, _ = self.run_signer("rotation-key", {"address": hex(ADDRESS)})
+        call = [{"contractAddress": hex(ADDRESS), "entrypoint": "rotate_ratchet", "calldata": [rk["id"], "0x1234"]}]
+        code, _, err = self.run_signer("sign-transaction", {"hash": "0x1", "calls": call, "details": details()})
+        self.assertEqual(code, 2)
+        self.assertIn("next-epoch key", err)
 
     def test_message_signature_is_domain_separated(self):
         self.deploy()

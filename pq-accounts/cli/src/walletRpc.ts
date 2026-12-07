@@ -102,6 +102,9 @@ export async function handleWalletRequest(
         typeof typedDataUtil.getMessageHash
       >[0];
       const hash = typedDataUtil.getMessageHash(data, ctx.accountAddress);
+      if (ctx.scheme.signMessage) {
+        return await ctx.scheme.signMessage({ hash, signer: ctx.signerMaterial, accountAddress: ctx.accountAddress });
+      }
       return await ctx.scheme.signHash({ hash, signer: ctx.signerMaterial });
     }
 

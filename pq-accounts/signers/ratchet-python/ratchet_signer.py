@@ -8,10 +8,13 @@ The ratchet account and its state rules are described in crates/hss/README.md. T
 is the "device" side of those rules:
 
 - Keys. For epoch e, the ratchet identifier I and the RFC 8554 SEED come from the master
-  secret, the chain id, an account label and e (`derive`). The deploy key cannot come from
-  the account address, because the address is a hash of the constructor key; the label is
-  the per-account input instead, and the state file binds the label to the one address it
-  deploys. The SLH-DSA-128s BLAKE2s backup key comes from the master secret and the label.
+  secret, the chain id, an account label, e and a per-epoch salt (`derive`). The deploy key
+  (epoch 1, empty salt) cannot come from the account address, because the address is a hash
+  of the constructor key; the label is the per-account input instead, and the state file
+  binds the label to the one address it deploys. Every rotation draws a fresh 16-byte salt
+  for the epoch it installs and persists it before releasing the key, so no other device
+  with the same seed can derive, or sign with, a rotated-in key. The SLH-DSA-128s BLAKE2s
+  backup key comes from the master secret and the label and is stateless.
 - Slot. Read from the chain (`ratchet_id`, `ratchet_state`) on every request, never from
   the transaction nonce. The signer also checks that the chain's I and slot root equal its
   own derivation.
@@ -28,7 +31,8 @@ is the "device" side of those rules:
   messages, over `poseidon(MESSAGE_DOMAIN, chain_id, account, hash)` with a leading tag 3.
 - Restore. A missing state file for an account that exists on chain means the state is
   lost. The signer then refuses ratchet signatures until the account has been rotated, with
-  the backup key, to an epoch above the one it found on chain.
+  the backup key, to an epoch above the one it found on chain. The rotation's fresh salt
+  also fences off the old device if it is still alive: it cannot derive the new key.
 
 The host computes the transaction hash. This signer does not recompute it from the calls
 and details, so a host that lies about the hash can obtain a ratchet signature on another
@@ -111,9 +115,10 @@ def hexs(x):
 # ---- key derivation -----------------------------------------------------------------------
 
 
-def derive(master, chain_id, label, epoch):
-    """The (I, SEED) of one epoch."""
-    ctx = chain_id.to_bytes(32, "big") + hashlib.sha256(label.encode()).digest() + u32(epoch)
+def derive(master, chain_id, label, epoch, salt=b""):
+    """The (I, SEED) of one epoch. `salt` is empty for epoch 1 and 16 fresh random bytes for
+    every epoch a rotation installs."""
+    ctx = chain_id.to_bytes(32, "big") + hashlib.sha256(label.encode()).digest() + u32(epoch) + salt
     ident = struct.pack("<I", epoch) + hashlib.blake2s(b"I" + ctx, key=master).digest()[:12]
     seed = hashlib.blake2s(b"S" + ctx, key=master).digest()
     return ident, seed
@@ -179,16 +184,20 @@ def enc_slh(v):
 class Keys:
     """All keys of one (master, label, chain)."""
 
-    def __init__(self, master, label, chain_id):
+    def __init__(self, master, label, chain_id, salts=None):
         self.master, self.label, self.chain_id = master, label, chain_id
+        self.salts = salts if salts is not None else {}
         self.slh = SLH("blake2s", P128S)
         self._backup = None
 
+    def _salt(self, epoch):
+        return bytes.fromhex(self.salts.get(str(epoch), ""))
+
     def ident(self, epoch):
-        return derive(self.master, self.chain_id, self.label, epoch)[0]
+        return derive(self.master, self.chain_id, self.label, epoch, self._salt(epoch))[0]
 
     def seed(self, epoch):
-        return derive(self.master, self.chain_id, self.label, epoch)[1]
+        return derive(self.master, self.chain_id, self.label, epoch, self._salt(epoch))[1]
 
     def root(self, epoch, slot):
         return slot_tree(self.ident(epoch), self.seed(epoch), slot)[1]
@@ -279,7 +288,8 @@ class State:
                 self.data = json.load(f)
         else:
             self.data = {"version": 1, "chain_id": None, "label": None, "address": None,
-                         "min_epoch": 1, "counters": {}}
+                         "min_epoch": 1, "counters": {}, "epoch_salts": {}}
+        self.data.setdefault("epoch_salts", {})
 
     def write(self):
         d = os.path.dirname(self.path)
@@ -331,7 +341,7 @@ class Signer:
             raise Refused("state file belongs to another chain")
         if st["label"] is not None and st["label"] != label:
             raise Refused("state file belongs to another account label")
-        self.keys = Keys(master, label, self.chain_id)
+        self.keys = Keys(master, label, self.chain_id, st["epoch_salts"])
 
     def _bind(self, address):
         st = self.state.data
@@ -366,8 +376,18 @@ class Signer:
         sig = ratchet_sign(self.keys.ident(1), self.keys.seed(1), 0, j, to_int(payload["hash"]))
         return {"signature": [hexs(v) for v in sig], "slot": 0, "key": j, "epoch": 1}
 
-    def _rotation(self, chain_epoch):
+    def _rotation(self, chain_epoch, create):
+        """The key a rotation from `chain_epoch` installs. Its derivation takes 16 fresh random
+        bytes, drawn once per target epoch and persisted before the key is released: another
+        device with the same seed (an old device after a restore) cannot derive it, so it
+        refuses to sign in the new epoch."""
         e = chain_epoch + 1
+        salts = self.state.data["epoch_salts"]
+        if str(e) not in salts:
+            if not create:
+                raise Refused(f"no rotation key prepared for epoch {e}: request rotation-key first")
+            salts[str(e)] = os.urandom(16).hex()
+            self.state.write()
         return e, felt(self.keys.ident(e)), felt(self.keys.root(e, 0))
 
     def sign_transaction(self, payload):
@@ -389,7 +409,7 @@ class Signer:
         else:
             self._bind(address)
         if is_rotation(calls, address):
-            e, new_id, new_root = self._rotation(chain_epoch)
+            e, new_id, new_root = self._rotation(chain_epoch, create=False)
             args = [to_int(v) for v in calls[0].get("calldata", [])]
             if args != [new_id, new_root]:
                 raise Refused("rotate_ratchet calldata is not this signer's next-epoch key")
@@ -412,7 +432,14 @@ class Signer:
     def rotation_key(self, payload):
         address = to_int(payload["address"])
         ident, _, _ = self.rpc.ratchet(address)
-        e, new_id, new_root = self._rotation(ident >> 96)
+        if self.state.data["address"] is None:
+            if not self.rpc.deployed(address):
+                raise Refused("unknown account: deploy it with this signer first")
+            self._bind(address)
+            self.state.data["min_epoch"] = max(self.state.data["min_epoch"], (ident >> 96) + 1)
+        else:
+            self._bind(address)
+        e, new_id, new_root = self._rotation(ident >> 96, create=True)
         return {"epoch": e, "id": hexs(new_id), "root": hexs(new_root)}
 
     def sign_message(self, payload):

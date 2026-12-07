@@ -72,6 +72,20 @@ const slhDsaSha2128sScheme = createExternalScheme({
   description: "Uses the standard FIPS 205 SLH-DSA-SHA2-128s account. Signing is delegated to an external signer that returns the 491-felt signature."
 });
 
+const ratchetBlake2sScheme = createExternalScheme({
+  key: "ratchet-blake2s",
+  label: "BLAKE2s ratchet (stateful hash-based, non-standard) with SLH-DSA-128s backup",
+  accountContract: "RatchetBlake2sAccount",
+  signatureFelts: 38,
+  publicKeyFelts: 4,
+  arrayPublicKey: false,
+  stateful: true,
+  description:
+    "Uses the stateful BLAKE2s ratchet account: one WOTS+C one-time key per transaction, read from the account's " +
+    "on-chain slot, with an SLH-DSA-128s BLAKE2s backup key that only rotates the ratchet and signs off-chain " +
+    "messages. Needs the ratchet signer (pq-accounts/signers/ratchet-python), which keeps the per-slot key counter."
+});
+
 const builtInSchemes = new Map<string, PqSignatureScheme>([
   [ecdsaStarkScheme.key, ecdsaStarkScheme],
   ["ecdsa_stark", ecdsaStarkScheme],
@@ -86,7 +100,8 @@ const builtInSchemes = new Map<string, PqSignatureScheme>([
   [falcon512PoseidonScheme.key, falcon512PoseidonScheme],
   ["falcon_512_poseidon", falcon512PoseidonScheme],
   [slhDsaBlake2s128sScheme.key, slhDsaBlake2s128sScheme],
-  [slhDsaSha2128sScheme.key, slhDsaSha2128sScheme]
+  [slhDsaSha2128sScheme.key, slhDsaSha2128sScheme],
+  [ratchetBlake2sScheme.key, ratchetBlake2sScheme]
 ]);
 
 export function listSchemes(): PqSignatureScheme[] {
@@ -98,7 +113,8 @@ export function listSchemes(): PqSignatureScheme[] {
     falcon512ShakeDirectScheme,
     falcon512PoseidonScheme,
     slhDsaBlake2s128sScheme,
-    slhDsaSha2128sScheme
+    slhDsaSha2128sScheme,
+    ratchetBlake2sScheme
   ];
 }
 
