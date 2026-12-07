@@ -36,7 +36,7 @@ is the "device" side of those rules:
 
 The host computes the transaction hash. This signer does not recompute it from the calls
 and details, so a host that lies about the hash can obtain a ratchet signature on another
-transaction of the same account (see the open risks in the README).
+transaction of the same account. A state file rolled back from a copy is not detected.
 
 DEVNET DEMO: `--demo-master LABEL` derives the master secret from a public label, so anyone
 can rebuild the keys. Use `--master-file` with a secret file for anything else.

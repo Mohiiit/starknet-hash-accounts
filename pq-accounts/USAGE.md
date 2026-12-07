@@ -155,14 +155,16 @@ from the chain on every request. It talks only to a loopback RPC unless
 `--allow-remote-rpc` is given.
 
 ```bash
-SIGNER="--signer-command python3 --signer-arg signers/ratchet-python/ratchet_signer.py \
-  --signer-arg --state --signer-arg /path/to/ratchet-state.json \
-  --signer-arg --master-file --signer-arg /path/to/master.hex --signer-arg --label --signer-arg my-account"
-pq-accounts quickstart --scheme ratchet-blake2s $SIGNER
-pq-accounts execute --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT --to 0xTOKEN --entrypoint transfer --calldata 0xTO 1000 0
-pq-accounts ratchet-status --scheme ratchet-blake2s $SIGNER
-pq-accounts ratchet-rotate --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT
-pq-accounts sign-message --scheme ratchet-blake2s $SIGNER --account 0xACCOUNT --hash 0xMESSAGE_HASH
+S=(--scheme ratchet-blake2s --signer-command python3
+   --signer-arg "$PWD/signers/ratchet-python/ratchet_signer.py"
+   --signer-arg --state --signer-arg /path/to/ratchet-state.json
+   --signer-arg --master-file --signer-arg /path/to/master.hex
+   --signer-arg --label --signer-arg my-account)
+pq-accounts quickstart "${S[@]}"
+pq-accounts execute "${S[@]}" --account 0xACCOUNT --to 0xTOKEN --entrypoint transfer --calldata 0xTO 1000 0
+pq-accounts ratchet-status "${S[@]}"
+pq-accounts ratchet-rotate "${S[@]}" --account 0xACCOUNT
+pq-accounts sign-message "${S[@]}" --account 0xACCOUNT --hash 0xMESSAGE_HASH
 ```
 
 `--demo-master LABEL` replaces `--master-file` with a key derived from a public label, for
@@ -188,6 +190,12 @@ What differs from the stateless schemes:
   kept in the state file, so another device with the same seed cannot sign in the new
   epoch. Rotate also when a slot is exhausted (8 signatures released at one slot and none
   landed) or the ratchet is retired (a backup transaction whose rotation reverted).
+- **What the signer cannot check.** The signer trusts the transaction hash the CLI computes:
+  it checks the calls it is shown, not that the hash commits to them, so a compromised
+  host can obtain a signature on another transaction of the same account. It also cannot
+  detect a state file rolled back from a copy, which would release a key twice; keep one
+  live copy. Deleting a state file and deploying again with the same master and label
+  gives a second account the same epoch-1 keys; use a new label for every account.
 
 ## What transactions cost
 

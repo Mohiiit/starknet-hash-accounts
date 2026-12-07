@@ -189,6 +189,12 @@ For public-key derivation, the `action` is `public-key` and the signer should re
 calls and signer details, so the external signer only has to sign the felt that the
 account will read from `tx_info.transaction_hash`.
 
+Stateful schemes (`ratchet-blake2s`) never send `sign-hash`: their signer refuses it. Their
+signer also answers `sign-message` (`{hash, address}`, an off-chain message signature for
+`is_valid_signature`), `rotation-key` (`{address}`, the key the next backup rotation
+installs) and `status` (`{address}`); see
+[`../signers/ratchet-python/ratchet_signer.py`](../signers/ratchet-python/ratchet_signer.py).
+
 The package depends on Starknet.js v10 and submits v3 account transactions. Fee selection
 uses Starknet.js defaults unless the command grows explicit v3 resource-bound flags.
 
