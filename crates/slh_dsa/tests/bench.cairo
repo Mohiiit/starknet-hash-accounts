@@ -270,3 +270,19 @@ fn slope_verify_slh_dsa_blake2s_128s_hi() {
     );
     assert!(valid);
 }
+
+#[test]
+fn test_blake_rejects_bad_encoding_and_lengths() {
+    let pk = blake::public_key();
+    let sig = blake::signature();
+    let v = *sig.span().at(3);
+    let big = with_felt_replaced(sig.span(), 3, v + 0x100000000000000000000000000000000);
+    assert!(!SlhDsaBlake2s128sVerifier::verify(blake::msg(), pk.span(), big.span()));
+    let big_pk = with_felt_replaced(
+        pk.span(), 1, *pk.span().at(1) + 0x100000000000000000000000000000000,
+    );
+    assert!(!SlhDsaBlake2s128sVerifier::verify(blake::msg(), big_pk.span(), sig.span()));
+    assert!(!SlhDsaBlake2s128sVerifier::verify(blake::msg(), pk.span(), sig.span().slice(0, 490)));
+    assert!(!SlhDsaBlake2s128sVerifier::verify(blake::msg(), pk.span().slice(0, 1), sig.span()));
+    assert!(!SlhDsaBlake2s128sVerifier::verify(blake::msg(), array![].span(), array![].span()));
+}
