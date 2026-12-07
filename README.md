@@ -52,6 +52,25 @@ Current efficiency of every measured entry, per crate (the values pinned in
 | [`bench_targets`](crates/bench_targets) | Falcon-512 Poseidon account, inside `__validate__` | 13,615,909 | 111,950 | 13.6% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 account, inside `__validate__` | 51,733,728 | 327,157 | 51.7% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 direct account, inside `__validate__` | 61,878,938 | 427,598 | 61.9% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, normal, inside `validate` | 3,253,630 | 26,162 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal (second fixture), inside `validate` | 3,309,378 | 26,560 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal, inside `validate` | 3,309,378 | 26,560 | 3.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal (second fixture), inside `validate` | 3,582,422 | 26,406 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, normal, inside `validate` | 3,593,342 | 26,506 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, slot 1, inside `validate` | 3,615,392 | 26,599 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account (WOTS+C, BLAKE2s), slot 0, inside `validate` | 3,620,852 | 26,649 | 3.6% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, normal, inside `validate` | 3,856,216 | 30,371 | 3.9% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, normal, inside `validate` | 3,962,984 | 29,272 | 4.0% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal, inside `validate` | 4,328,892 | 31,557 | 4.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, normal (second fixture), inside `validate` | 4,689,672 | 33,917 | 4.7% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, subtree switch, inside `validate` | 6,423,990 | 51,514 | 6.4% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, subtree switch, inside `validate` | 6,546,406 | 52,410 | 6.5% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit, heights 10/6, subtree switch, inside `validate` | 7,231,290 | 53,148 | 7.2% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=2, heights 10/10, subtree switch, inside `validate` | 7,667,466 | 60,094 | 7.7% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 4-bit z=2, heights 10/10, subtree switch, inside `validate` | 7,815,398 | 57,484 | 7.8% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, subtree switch, inside `validate` | 9,279,694 | 66,874 | 9.3% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS account, backup-key rotation, inside `validate` | 40,358,406 | 293,764 | 40.4% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, backup-key rotation, inside `validate` | 40,359,536 | 293,774 | 40.4% |
 | [`ntt`](crates/ntt) | forward 512-point transform | 8,895,740 | 81,826 | 8.9% |
 | [`ntt`](crates/ntt) | forward transform, unreduced output | 7,832,270 | 73,587 | 7.8% |
 | [`ntt`](crates/ntt) | generated Falcon-512 transform, felt input | 2,137,010 | 15,635 | 2.1% |
@@ -148,6 +167,7 @@ and improvements are committed via `make ratchet`.
 | [`falcon_512`](crates/falcon_512) | Falcon-512 (FN-DSA); BLAKE2s hint+direct, SHAKE-256 hint+direct, Poseidon variants | lattice (NTRU) | draft, FIPS 206 (standard SHAKE-256; non-standard BLAKE2s / Poseidon) |
 | [`ml_dsa_44`](crates/ml_dsa_44) | ML-DSA-44 (Dilithium) | lattice (module) | final, FIPS 204 |
 | [`poseidon_wots`](crates/poseidon_wots) | Poseidon-WOTS+ | hashing | not standardized |
+| [`hss`](crates/hss) | LMS / HSS with BLAKE2s (n = 16) and WOTS+C; HSS and ratchet accounts | hashing, stateful | not standardized (SP 800-208 approves n = 24 / 32 with SHA-256 or SHAKE256 only) |
 
 ## Method
 
