@@ -118,28 +118,22 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
     fn chain(
         ctx: @felt252, base: @felt252, chain: u32, v: felt252, start: u32, end: u32,
     ) -> felt252 {
+        // The hash address is the low field of the tweak, so the tweak itself is the counter.
         let tweak0 = *base + chain.into() * SHIFT_W2;
+        let stop = tweak0 + end.into();
+        let mut tweak = tweak0 + start.into();
         let mut v = v;
-        let mut a = start;
-        while a != end {
-            let (s0, _, _) = hades_permutation(v, 0, tweak0 + a.into());
+        while tweak != stop {
+            let (s0, _, _) = hades_permutation(v, 0, tweak);
             v = s0;
-            a += 1;
+            tweak += 1;
         }
         v
     }
 
     fn h_msg(r: felt252, pk_seed: felt252, pk_root: felt252, msg: @felt252, m: u32) -> u256 {
-        let y: u256 = poseidon_hash_span([TAG_H_MSG, r, pk_seed, pk_root, *msg].span()).into();
-        // m <= 30: the digest is the low 8m bits.
-        let mut modulus: u256 = 1;
-        let mut i: u32 = 0;
-        while i != m {
-            modulus = modulus * 256;
-            i += 1;
-        }
-        let (_, rem) = DivRem::div_rem(y, modulus.try_into().unwrap());
-        rem
+        // The digest is the low 8m bits; the caller reads only those.
+        poseidon_hash_span([TAG_H_MSG, r, pk_seed, pk_root, *msg].span()).into()
     }
 
     fn wots_msg(v: felt252) -> u128 {

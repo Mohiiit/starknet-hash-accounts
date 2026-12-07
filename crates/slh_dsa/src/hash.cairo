@@ -71,7 +71,8 @@ pub trait TweakableHash<T> {
     fn chain(
         ctx: @Self::Ctx, base: @Self::Base, chain: u32, v: Self::Value, start: u32, end: u32,
     ) -> Self::Value;
-    /// The first `m` bytes of `H_msg(R, PK.seed, PK.root, msg)` as a big-endian integer.
+    /// An integer whose low `8m` bits are the `m` bytes of `H_msg(R, PK.seed, PK.root, msg)`
+    /// read big-endian. Higher bits, if any, are not part of the digest and are never read.
     fn h_msg(
         r: Self::Value, pk_seed: Self::Value, pk_root: Self::Value, msg: @Self::Msg, m: u32,
     ) -> u256;

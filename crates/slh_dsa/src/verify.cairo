@@ -184,25 +184,25 @@ fn verify_inner<
 fn wots_digits<P, impl PP: SlhParams<P>>(m: u128) -> Array<u32> {
     let w: u128 = PP::W.into();
     let w_nz: NonZero<u128> = w.try_into().unwrap();
+    // The checksum is accumulated as sum(digit) and converted once: csum = len1 (w - 1) - sum.
     let mut low_first: Array<u32> = array![];
     let mut x = m;
-    let mut csum: u32 = 0;
+    let mut sum: u128 = 0;
     let mut i: u32 = 0;
     while i != PP::LEN1 {
         let (q, d) = DivRem::div_rem(x, w_nz);
-        let d: u32 = d.try_into().unwrap();
-        low_first.append(d);
-        csum += PP::W - 1 - d;
+        low_first.append(d.try_into().unwrap());
+        sum += d;
         x = q;
         i += 1;
     }
-    let w32_nz: NonZero<u32> = PP::W.try_into().unwrap();
+    let max: u128 = (PP::LEN1 * (PP::W - 1)).into();
+    let mut c = max - sum;
     let mut csum_low_first: Array<u32> = array![];
-    let mut c = csum;
     let mut j: u32 = 0;
     while j != PP::LEN2 {
-        let (q, d) = DivRem::div_rem(c, w32_nz);
-        csum_low_first.append(d);
+        let (q, d) = DivRem::div_rem(c, w_nz);
+        csum_low_first.append(d.try_into().unwrap());
         c = q;
         j += 1;
     }
