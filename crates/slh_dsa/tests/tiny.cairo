@@ -12,8 +12,8 @@
 use core::poseidon::{hades_permutation, poseidon_hash_span};
 use pqbench_interface::PqSignatureVerifier;
 use pqbench_slh_dsa::fixtures::{
-    blake, blake_128_24, blake_128_24_hi, blake_128f, ext_sha2_128_24, nist_128f, poseidon_128_24,
-    poseidon_128_24_hi, poseidon_128s, sha2, sha2_128_24,
+    blake, blake_128_24, blake_128_24_hi, blake_128f, ext_sha2_128_24, nist_128_24, nist_128f,
+    poseidon_128_24, poseidon_128_24_hi, poseidon_128s, sha2, sha2_128_24,
 };
 use pqbench_slh_dsa::hash::Sha2Backend;
 use pqbench_slh_dsa::params::{Fips128f, Sp800230Cat1, within_signature_budget};
@@ -830,4 +830,33 @@ fn slope_blake2s_chain_0_steps() {
         pqbench_slh_dsa::hash::Blake2sBackend,
     >::chain(@ctx, @[5, 6, 7, 8], 3, [9, 10, 11, 12], 15, 15);
     assert!(v != [0, 0, 0, 0]);
+}
+
+/// Genuine NIST ACVP SLH-DSA-SHA2-128-24 vectors (SP 800-230 set, ACVP "tr1" files).
+#[test]
+fn test_nist_acvp_sha2_128_24_valid_verifies() {
+    let msg = nist_128_24::msg_valid();
+    assert!(
+        verify_internal::<
+            Sp800230Cat1, Sha2Backend,
+        >(
+            msg.span(),
+            nist_128_24::public_key_valid().span(),
+            nist_128_24::signature_valid().span(),
+        ),
+    );
+}
+
+#[test]
+fn test_nist_acvp_sha2_128_24_invalid_rejected() {
+    let msg = nist_128_24::msg_invalid();
+    assert!(
+        !verify_internal::<
+            Sp800230Cat1, Sha2Backend,
+        >(
+            msg.span(),
+            nist_128_24::public_key_invalid().span(),
+            nist_128_24::signature_invalid().span(),
+        ),
+    );
 }
