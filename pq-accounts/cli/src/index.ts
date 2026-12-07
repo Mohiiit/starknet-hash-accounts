@@ -293,7 +293,12 @@ program
   .option("--salt <felt>", "Deployment salt. Defaults to a random value.")
   .option("--falcon-py <path>", "falcon.py checkout for the bundled Falcon signer. Env: PQ_FALCON_PY.")
   .option("--falcon-key <path>", "Key file overriding the committed demo key. Env: PQ_FALCON_KEY.")
-  .action(async (options: { rpc: string; scheme: string; salt?: string; falconPy?: string; falconKey?: string }) => {
+  .option("--signer-command <path>", "Executable external signer, for schemes without a bundled signer.")
+  .option("--signer-arg <arg>", "Argument passed to --signer-command. May be repeated.", (value, previous: string[] = []) => [
+    ...previous,
+    value
+  ])
+  .action(async (options: { rpc: string; scheme: string; salt?: string; falconPy?: string; falconKey?: string; signerCommand?: string; signerArg?: string[] }) => {
     if (options.falconPy) {
       process.env.PQ_FALCON_PY = options.falconPy;
     }
@@ -303,6 +308,9 @@ program
     const result = await quickstart({
       rpcUrl: options.rpc,
       schemeKey: options.scheme,
+      signerMaterial: options.signerCommand
+        ? { kind: "external-command", command: options.signerCommand, args: options.signerArg ?? [] }
+        : undefined,
       salt: options.salt ? parseFelt(options.salt, "--salt") : undefined,
       log: (line) => process.stderr.write(`* ${line}\n`)
     });

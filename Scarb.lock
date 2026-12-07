@@ -23,6 +23,7 @@ dependencies = [
  "pqbench_ecdsa_stark",
  "pqbench_falcon_512",
  "pqbench_interface",
+ "pqbench_slh_dsa",
 ]
 
 [[package]]
