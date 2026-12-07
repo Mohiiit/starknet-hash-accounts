@@ -1,3 +1,54 @@
+# Hash-based accounts for Starknet (research fork)
+
+This is a research fork of OpenZeppelin's [cairo-pq-verifiers](https://github.com/OpenZeppelin/cairo-pq-verifiers). It adds hash-based signature verifiers and accounts and measures them with the same paired harness that the upstream repo uses for Falcon-512. It is experimental and unaudited, and it is not a StarkWare or OpenZeppelin product. It was built through autoresearch with AI agents and checked by separate agent reviews. No cryptographer has reviewed it yet.
+
+## Results
+
+All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py`. The validation cap is 100,000,000 L2 gas.
+
+| Account | Validate L2 gas | Signature | Public key | Basis |
+|---|--:|--:|--:|---|
+| **Ratchet** (one WOTS+C key per transaction, next slot root held by the account) | **3,621,822** | 38 felts, 604 B | 2 felts | RFC 8554 / SP 800-208 layout, with BLAKE2s, n=16 and WOTS+C |
+| HSS with the verified bottom key cached in the account | 3,594,232, plus 7,232,580 for the switch every 64 transactions | 41 felts, 636 B | 2 felts | same |
+| Falcon-512, Poseidon hash-to-point (upstream) | 13,615,909 | 60 felts | 29 felts | FIPS 206 draft, hash-to-point swapped |
+| Falcon-512, BLAKE2s hint (upstream) | 14,380,100 | 60 felts | 29 felts | FIPS 206 draft, hash-to-point swapped |
+| Falcon-512, SHAKE-256 (upstream) | 51,733,728 | 60 felts | 29 felts | FIPS 206 draft |
+| SLH-DSA-128s, BLAKE2s | 31,827,204 | 491 felts, 7,856 B | 2 felts | FIPS 205 structure, hash swapped |
+| SLH-DSA-128f, BLAKE2s | 85,844,848 | 1,068 felts, 17,088 B | 2 felts | FIPS 205 structure, hash swapped |
+| SLH-DSA 128-24, BLAKE2s | 7,668,428 | 241 felts, 3,856 B | 2 felts | SP 800-230 draft parameters, hash swapped, at most 2^24 signatures per key |
+| SLH-DSA 128-24, Poseidon | 2,551,550 | 241 felts | 2 felts | SP 800-230 draft parameters, felt-native Poseidon, at most 2^24 signatures per key |
+| SLH-DSA-SHA2-128s (FIPS 205 as published) | 1,894,066,225 | 491 felts | 2 felts | FIPS 205 |
+
+The standard SHA-2 SLH-DSA cannot fit under the cap. Almost all of its cost is the price of Starknet's `sha256_process_block` syscall.
+
+## The ratchet account
+
+- **Keys.** Each transaction is signed with one WOTS+C one-time key: BLAKE2s truncated to 16 bytes, 32 four-bit chains, and a signer-ground counter that fixes the digit sum at 292.
+- **Slots.** Keys come in slots of 8. Slot n serves the account's n-th transaction, and its 8 keys let the signer re-sign the same nonce (a fee bump, for example) without reusing a key.
+- **What is signed.** The signature covers the transaction hash together with the root of the next slot.
+- **What the account checks.** `__validate__` checks the signature against the stored slot root and then stores the next root. A key from an earlier slot is never accepted again.
+- **Backup key.** A stateless SLH-DSA-128s BLAKE2s key (31,868,074 L2 gas to validate) can sign only a transaction whose single call is the account's rotate function. It is meant for restoring from a seed: a restored device has lost its state, so it rotates to a fresh ratchet. Blockstream's SHRINCS uses the same split between a stateful daily key and a stateless fallback.
+- **Revert behaviour.** On a local devnet, a storage write in `__validate__` was confirmed to persist when `__execute__` reverts.
+
+Details and the one-time-key safety argument are in [crates/hss/README.md](crates/hss/README.md).
+
+## Tests and reference code
+
+- **LMS/HSS reference.** `scripts/hss_ref.py` reproduces the RFC 8554 Appendix F test vectors byte for byte with SHA-256, and then swaps in BLAKE2s.
+- **SLH-DSA reference.** The code in [reference/slh_dsa/](reference/slh_dsa/) passes the NIST ACVP SLH-DSA vectors for SHA2-128s and SHA2-128f, and the SP 800-230 SHA2-128-24 sigVer vectors. Run `fetch_acvp.sh` first; it downloads the two large vector files, which are not committed.
+- **Cairo tests.** They cover genuine signatures and the rejection of changed signature fields, wrong messages, wrong keys, reused or out-of-slot keys, the WOTS+C digit-sum check, and misuse of the backup key. Run them with `make test`, and the benchmarks with `python3 scripts/run_bench.py`.
+
+## Not yet done
+
+- **Standards.** BLAKE2s at n=16 and the WOTS+C encoding are outside SP 800-208, and the SLH-DSA BLAKE2s and Poseidon variants are outside FIPS 205. A cryptographer has to review them.
+- **Accounts.** The ratchet and HSS contracts are benchmark accounts. They are not full SNIP-6 accounts and have no off-chain signature check.
+- **Device signing.** There is no hardware-wallet app, and no device signing times have been measured.
+- **Scope.** This work covers the signature check an account runs.
+
+Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554 and NIST SP 800-208 for LMS/HSS, Hülsing, Kudinov, Ronen and Yogev for SPHINCS+C/WOTS+C, Blockstream's SHRINCS for the stateful-plus-fallback design, and nconsigny's SPHINCS- for an external SHA2-128-24 test vector.
+
+---
+
 # PQ verifiers for Starknet accounts
 
 [![CI](https://img.shields.io/github/actions/workflow/status/OpenZeppelin/cairo-pq-verifiers/efficiency.yml?branch=main&label=CI)](https://github.com/OpenZeppelin/cairo-pq-verifiers/actions/workflows/efficiency.yml)

@@ -55,6 +55,9 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
     /// The tweak with `w2 = w3 = 0`.
     type Base = felt252;
     type Msg = felt252;
+    fn fused_wots<P, +SlhParams<P>>() -> bool {
+        false
+    }
 
     fn encode_message(message_hash: felt252) -> felt252 {
         message_hash
@@ -130,6 +133,27 @@ pub impl PoseidonHash of TweakableHash<PoseidonBackend> {
             tweak += 1;
         }
         v
+    }
+
+    fn wots_pk<P, +SlhParams<P>>(
+        ctx: @felt252, layer: u32, tree: u64, leaf: u32, node: felt252, ref sig: Span<felt252>,
+    ) -> Option<felt252> {
+        crate::verify::wots_pk_generic::<P, PoseidonBackend>(ctx, layer, tree, leaf, node, ref sig)
+    }
+
+    fn fused_climb() -> bool {
+        false
+    }
+
+    fn climb(
+        ctx: @felt252,
+        base: @felt252,
+        node: felt252,
+        index: u32,
+        height: u32,
+        ref sig: Span<felt252>,
+    ) -> Option<felt252> {
+        crate::verify::climb_generic::<PoseidonBackend>(ctx, base, node, index, height, ref sig)
     }
 
     fn h_msg<P, +SlhParams<P>>(
