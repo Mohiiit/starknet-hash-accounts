@@ -94,7 +94,7 @@ trait ByteHash<T> {
 
 /// `H_msg` for the byte backends: `MGF1(R || PK.seed || Hash(R || PK.seed || PK.root || M), m)`
 /// split into the first `md_bytes` bytes (at most 31) and the next `tail_bytes` bytes (at
-/// most 16), each as a big-endian integer.
+/// most 16), each as a big-endian integer. `md_bytes + tail_bytes` is at most 64.
 fn byte_h_msg<T, +ByteHash<T>>(
     r: Hash, pk_seed: Hash, pk_root: Hash, msg: Span<u8>, md_bytes: u32, tail_bytes: u32,
 ) -> (u256, u128) {
@@ -106,27 +106,28 @@ fn byte_h_msg<T, +ByteHash<T>>(
         buf.append(*b);
     }
     let inner = ByteHash::<T>::hash_bytes(buf.span());
-    let mut seed: Array<u8> = array![];
-    ByteHash::<T>::append_bytes(r.span(), ref seed);
-    ByteHash::<T>::append_bytes(pk_seed.span(), ref seed);
-    ByteHash::<T>::append_bytes(inner.span(), ref seed);
-    let seed = seed.span();
-    // MGF1: Hash(seed || counter) for counter = 0, 1, ... until m bytes.
-    let m = md_bytes + tail_bytes;
+    // MGF1: Hash(seed || counter) for counter = 0, 1 (m <= 64).
+    let mut block: Array<u8> = array![];
+    ByteHash::<T>::append_bytes(r.span(), ref block);
+    ByteHash::<T>::append_bytes(pk_seed.span(), ref block);
+    ByteHash::<T>::append_bytes(inner.span(), ref block);
+    let seed = block.span();
+    block.append(0);
+    block.append(0);
+    block.append(0);
+    block.append(0);
     let mut full: Array<u8> = array![];
-    let mut counter: u8 = 0;
-    while full.len() < m {
-        let mut block: Array<u8> = array![];
+    ByteHash::<T>::append_bytes(ByteHash::<T>::hash_bytes(block.span()).span(), ref full);
+    if md_bytes + tail_bytes > 32 {
+        let mut block1: Array<u8> = array![];
         for b in seed {
-            block.append(*b);
+            block1.append(*b);
         }
-        block.append(0);
-        block.append(0);
-        block.append(0);
-        block.append(counter);
-        let out = ByteHash::<T>::hash_bytes(block.span());
-        ByteHash::<T>::append_bytes(out.span(), ref full);
-        counter += 1;
+        block1.append(0);
+        block1.append(0);
+        block1.append(0);
+        block1.append(1);
+        ByteHash::<T>::append_bytes(ByteHash::<T>::hash_bytes(block1.span()).span(), ref full);
     }
     let mut s = full.span();
     let mut md: felt252 = 0;
@@ -536,11 +537,24 @@ fn swap16(v: u32) -> u32 {
     lo * POW8 + hi
 }
 
-/// One WOTS+ chain step for BLAKE2s: `F` with hash address `addr` (below 256), given the
+/// A hash address (below 256) shifted left by 8: its little-endian half-word in ADRSc.
+type Addr8 = BoundedInt<0, 0xff00>;
+type Word5 = BoundedInt<0, 0xffffff00>;
+impl AddShl16Addr8 of AddHelper<Shl16, Addr8> {
+    type Result = Word5;
+}
+
+/// `a * 256` for every WOTS+ hash address a < w - 1 (w <= 16).
+const BLAKE_HASH_ADDRS: [Addr8; 15] = [
+    0x000, 0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700, 0x800, 0x900, 0xa00, 0xb00, 0xc00,
+    0xd00, 0xe00,
+];
+
+/// One WOTS+ chain step for BLAKE2s: `F` with hash address `addr8 / 256`, given the
 /// precomputed little-endian ADRSc words 0..4.
 #[inline(always)]
 fn blake_chain_step(
-    ctx: Box<[u32; 8]>, w0: u32, w1: u32, w2: u32, w3: u32, w4: u32, addr: u32, m: Hash,
+    ctx: Box<[u32; 8]>, w0: u32, w1: u32, w2: u32, w3: u32, w4: u32, addr8: Addr8, m: Hash,
 ) -> Hash {
     let [a, b, c, d] = m;
     let (ah, al) = split16b(a);
@@ -552,9 +566,8 @@ fn blake_chain_step(
         64 + 38,
         BoxTrait::new(
             [
-                w0, w1, w2, w3, w4,
-                upcast::<Shl16, u32>(bounded_int_mul(al, POW16_U)) + addr * POW8, join16(bl, ah),
-                join16(cl, bh), join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
+                w0, w1, w2, w3, w4, upcast(bounded_int_add(bounded_int_mul(al, POW16_U), addr8)),
+                join16(bl, ah), join16(cl, bh), join16(dl, ch), upcast(dh), 0, 0, 0, 0, 0, 0,
             ],
         ),
     )
@@ -768,10 +781,22 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
         let w4 = chain * POW8;
         let ctx = *ctx;
         let mut v = v;
-        let mut a = start;
-        while a != end {
-            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a, v);
-            a += 1;
+        // Four, then two steps per iteration cut the loop overhead.
+        let mut addrs = BLAKE_HASH_ADDRS.span().slice(start, end - start);
+        while let Some(quad) = addrs.multi_pop_front::<4>() {
+            let [a0, a1, a2, a3] = (*quad).unbox();
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a0, v);
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a1, v);
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a2, v);
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a3, v);
+        }
+        if let Some(pair) = addrs.multi_pop_front::<2>() {
+            let [a0, a1] = (*pair).unbox();
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a0, v);
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, a1, v);
+        }
+        if let Some(a) = addrs.pop_front() {
+            v = blake_chain_step(ctx, w0, w1, w2, w3, w4, *a, v);
         }
         v
     }

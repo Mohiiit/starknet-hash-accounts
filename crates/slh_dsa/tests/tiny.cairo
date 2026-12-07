@@ -808,3 +808,26 @@ fn test_nist_acvp_sha2_128f_modified_sigfors_rejected() {
         ),
     );
 }
+
+/// One BLAKE2s WOTS+ chain with 15 steps against one with 0 steps: the cost of a chain step.
+#[test]
+fn slope_blake2s_chain_15_steps() {
+    let ctx = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::hash::Blake2sBackend,
+    >::init([1, 2, 3, 4]);
+    let v = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::hash::Blake2sBackend,
+    >::chain(@ctx, @[5, 6, 7, 8], 3, [9, 10, 11, 12], 0, 15);
+    assert!(v != [0, 0, 0, 0]);
+}
+
+#[test]
+fn slope_blake2s_chain_0_steps() {
+    let ctx = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::hash::Blake2sBackend,
+    >::init([1, 2, 3, 4]);
+    let v = pqbench_slh_dsa::hash::TweakableHash::<
+        pqbench_slh_dsa::hash::Blake2sBackend,
+    >::chain(@ctx, @[5, 6, 7, 8], 3, [9, 10, 11, 12], 15, 15);
+    assert!(v != [0, 0, 0, 0]);
+}
