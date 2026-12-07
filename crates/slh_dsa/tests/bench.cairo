@@ -9,7 +9,8 @@
 
 use pqbench_interface::PqSignatureVerifier;
 use pqbench_slh_dsa::fixtures::{blake, nist, sha2};
-use pqbench_slh_dsa::hash::{Blake2sBackend, Sha2Backend};
+use pqbench_slh_dsa::hash::Sha2Backend;
+use pqbench_slh_dsa::params::Fips128s;
 use pqbench_slh_dsa::verify::verify_internal;
 use pqbench_slh_dsa::{SlhDsaBlake2s128sVerifier, SlhDsaSha2128sVerifier};
 
@@ -80,7 +81,7 @@ fn test_nist_acvp_tc427_valid_verifies() {
     let msg = nist::msg_valid();
     let pk = nist::public_key_valid();
     let sig = nist::signature_valid();
-    assert!(verify_internal::<Sha2Backend>(msg.span(), pk.span(), sig.span()));
+    assert!(verify_internal::<Fips128s, Sha2Backend>(msg.span(), pk.span(), sig.span()));
 }
 
 #[test]
@@ -88,7 +89,7 @@ fn test_nist_acvp_tc425_modified_sigfors_rejected() {
     let msg = nist::msg_sigfors();
     let pk = nist::public_key_sigfors();
     let sig = nist::signature_sigfors();
-    assert!(!verify_internal::<Sha2Backend>(msg.span(), pk.span(), sig.span()));
+    assert!(!verify_internal::<Fips128s, Sha2Backend>(msg.span(), pk.span(), sig.span()));
 }
 
 #[test]
@@ -96,7 +97,7 @@ fn test_nist_acvp_tc421_modified_sight_rejected() {
     let msg = nist::msg_sight();
     let pk = nist::public_key_sight();
     let sig = nist::signature_sight();
-    assert!(!verify_internal::<Sha2Backend>(msg.span(), pk.span(), sig.span()));
+    assert!(!verify_internal::<Fips128s, Sha2Backend>(msg.span(), pk.span(), sig.span()));
 }
 
 #[test]
@@ -105,7 +106,7 @@ fn test_nist_acvp_tc427_tampered_message_rejected() {
     msg.append(0);
     let pk = nist::public_key_valid();
     let sig = nist::signature_valid();
-    assert!(!verify_internal::<Sha2Backend>(msg.span(), pk.span(), sig.span()));
+    assert!(!verify_internal::<Fips128s, Sha2Backend>(msg.span(), pk.span(), sig.span()));
 }
 
 // ---------------------------------------------------------------------------------------------

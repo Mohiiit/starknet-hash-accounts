@@ -1,6 +1,14 @@
-//! Test fixtures: genuine signatures for both backends and NIST ACVP vectors.
+//! Test fixtures: genuine signatures for every backend and parameter set, an independent
+//! SLH-DSA-SHA2-128-24 known-answer signature, and NIST ACVP vectors.
 
 pub mod blake;
+pub mod blake_128_24;
+pub mod blake_128_24_hi;
 pub mod blake_hi;
+pub mod ext_sha2_128_24;
 pub mod nist;
+pub mod poseidon_128_24;
+pub mod poseidon_128_24_hi;
+pub mod poseidon_128s;
 pub mod sha2;
+pub mod sha2_128_24;
