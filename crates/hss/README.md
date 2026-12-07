@@ -18,6 +18,7 @@ Correctness: the Python reference [`scripts/hss_ref.py`](../../scripts/hss_ref.p
 
 | Account | Measurement | L2 gas | Steps |
 |---|---|--:|--:|
+| `RatchetAccount` | `rotate_ratchet` call (execute phase of a backup transaction) | 278,870 | 2,716 |
 | `HssWotsc2H8Account` | normal signature, inside `validate` | 3,254,520 | 26,171 |
 | `HssWotsc2H10Account` | normal signature (second fixture), inside `validate` | 3,310,268 | 26,569 |
 | `HssWotsc2H10Account` | normal signature, inside `validate` | 3,310,268 | 26,569 |
@@ -38,7 +39,7 @@ Correctness: the Python reference [`scripts/hss_ref.py`](../../scripts/hss_ref.p
 | `HssWotsc4H10Account` | backup-key rotation (SLH-DSA-128s BLAKE2s), inside `validate` | 31,866,244 | 209,199 |
 | `RatchetAccount` | backup-key rotation (SLH-DSA-128s BLAKE2s, plus the retired-state write), inside `validate` | 31,914,244 | 209,677 |
 
-Every validate figure includes one storage write: the ratchet's next root and slot, or the HSS account's `next_index` (and, on a switch, the bottom key). The ECDSA and Falcon accounts in [`pqbench_targets`](../bench_targets) write nothing in `validate`.
+Every ratchet transaction and HSS normal signature figure includes one storage write in `validate`: the ratchet's next root and slot, or the HSS account's `next_index`. An HSS switch writes three slots (`next_index` and the bottom key), and the ratchet's backup path writes the retired state. The HSS backup path, the ECDSA and Falcon accounts in [`pqbench_targets`](../bench_targets) write nothing in `validate`. `rotate_ratchet` is measured as its own call, in the execute phase of a backup transaction.
 
 **The ratchet's gas band.** A ratchet signature always completes 188 chain steps (32 × 15 − 292), and the verifier runs them two at a time, so validate gas depends on a signature only through the number of chains with an odd number of steps. Each odd chain measures 2,730 L2 gas and 25 steps less. The slot 0 fixture has 14 odd chains (3,627,282) and the slot 1 fixture 12 (3,632,742); both give the same band: 3,578,142 L2 gas at 32 odd chains to 3,665,502 at none. The top of the band is derived from the measured slope, not measured on a signature. A fee estimate that skips signature validation should quote the top.
 

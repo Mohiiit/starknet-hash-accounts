@@ -1,6 +1,6 @@
 # PQ verifier benchmark summary
 
-_Generated 2026-12-07 16:33._
+_Generated 2026-12-07 16:39._
 
 | Scheme | L2 gas | % gas cap | Steps | % step cap | Sig+PK felts | Fits caps |
 |---|--:|--:|--:|--:|--:|:--:|

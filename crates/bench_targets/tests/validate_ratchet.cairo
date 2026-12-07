@@ -141,6 +141,25 @@ fn bench_validate_ratchet_backup() {
 }
 
 #[test]
+fn bench_rotate_base_ratchet() {
+    let account = deploy();
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(rotate_call_to(account, ratchet::id() + EPOCH_STEP, 9));
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+}
+
+#[test]
+fn bench_rotate_ratchet() {
+    let account = deploy();
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(rotate_call_to(account, ratchet::id() + EPOCH_STEP, 9));
+    start_cheat_caller_address(account.contract_address, account.contract_address);
+    account.rotate_ratchet(ratchet::id() + EPOCH_STEP, 9);
+}
+
+#[test]
 fn test_ratchet_flow() {
     let account = deploy();
     let roots = ratchet::roots();

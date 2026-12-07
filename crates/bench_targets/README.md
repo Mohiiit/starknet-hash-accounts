@@ -40,6 +40,7 @@ step cap.
 | `Falcon512PoseidonAccount` (Poseidon) | inside `__validate__` | 13,615,909 | 111,950 |
 | `Falcon512ShakeAccount` (SHAKE-256) | inside `__validate__` | 51,733,728 | 327,157 |
 | `Falcon512ShakeDirectAccount` (SHAKE-256 direct) | inside `__validate__` | 61,878,938 | 427,598 |
+| `RatchetAccount` | `rotate_ratchet` call (execute phase of a backup transaction) | 278,870 | 2,716 |
 | `HssWotsc2H8Account` | normal signature, inside `validate` | 3,254,520 | 26,171 |
 | `HssWotsc2H10Account` | normal signature (second fixture), inside `validate` | 3,310,268 | 26,569 |
 | `HssWotsc2H10Account` | normal signature, inside `validate` | 3,310,268 | 26,569 |

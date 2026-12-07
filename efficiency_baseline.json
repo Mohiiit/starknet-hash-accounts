@@ -250,6 +250,13 @@
       "l2_gas": 31914244,
       "steps": 209677
     },
+    "rotate_ratchet": {
+      "package": "pqbench_targets",
+      "test": "bench_rotate_ratchet",
+      "baseline": "bench_rotate_base_ratchet",
+      "l2_gas": 278870,
+      "steps": 2716
+    },
     "validate_ratchet_second": {
       "package": "pqbench_targets",
       "test": "bench_validate_ratchet_second",

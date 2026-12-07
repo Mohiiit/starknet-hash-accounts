@@ -110,6 +110,7 @@ Current efficiency of every measured entry, per crate (the values pinned in
 | [`bench_targets`](crates/bench_targets) | Falcon-512 Poseidon account, inside `__validate__` | 13,615,909 | 111,950 | 13.6% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 account, inside `__validate__` | 51,733,728 | 327,157 | 51.7% |
 | [`bench_targets`](crates/bench_targets) | Falcon-512 SHAKE-256 direct account, inside `__validate__` | 61,878,938 | 427,598 | 61.9% |
+| [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, `rotate_ratchet` call (execute phase of a backup transaction) | 278,870 | 2,716 | 0.3% |
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 8/8, normal, inside `validate` | 3,254,520 | 26,171 | 3.3% |
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal (second fixture), inside `validate` | 3,310,268 | 26,569 | 3.3% |
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS WOTS+C 2-bit, heights 10/10, normal, inside `validate` | 3,310,268 | 26,569 | 3.3% |
