@@ -293,6 +293,58 @@ fn test_ratchet_rejects_backup_without_rotate_call() {
     send(account, blake::msg(), backup_sig());
 }
 
+/// Sends the genuine backup signature with `calls`; the signature is valid for the
+/// transaction hash, so only the call restriction can reject it.
+fn send_backup(account: IRatchetAccountDispatcher, calls: Array<Call>) -> felt252 {
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(backup_sig().span());
+    account.validate(calls)
+}
+
+#[test]
+#[should_panic(expected: "backup key only rotates")]
+fn test_ratchet_rejects_backup_other_selector_on_self() {
+    let account = deploy();
+    let calls = array![
+        Call {
+            to: account.contract_address,
+            selector: selector!("ratchet_state"),
+            calldata: array![].span(),
+        },
+    ];
+    send_backup(account, calls);
+}
+
+#[test]
+#[should_panic(expected: "backup key only rotates")]
+fn test_ratchet_rejects_backup_rotate_on_other_contract() {
+    let account = deploy();
+    let calls = array![
+        Call {
+            to: 0x1234.try_into().unwrap(),
+            selector: selector!("rotate_ratchet"),
+            calldata: array![1, 2].span(),
+        },
+    ];
+    send_backup(account, calls);
+}
+
+#[test]
+#[should_panic(expected: "backup key only rotates")]
+fn test_ratchet_rejects_backup_rotate_plus_second_call() {
+    let account = deploy();
+    let mut calls = rotate_call(account);
+    calls
+        .append(
+            Call {
+                to: account.contract_address,
+                selector: selector!("ratchet_state"),
+                calldata: array![].span(),
+            },
+        );
+    send_backup(account, calls);
+}
+
 #[test]
 #[should_panic(expected: "invalid backup signature")]
 fn test_ratchet_rejects_backup_tampered() {

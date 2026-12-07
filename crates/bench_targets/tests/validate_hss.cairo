@@ -355,6 +355,41 @@ fn test_hss_backup_rejects_other_call() {
     account.validate(calls);
 }
 
+/// Sends the genuine backup signature with `calls`; the signature is valid for the
+/// transaction hash, so only the call restriction can reject it.
+fn send_backup(account: IHssAccountDispatcher, calls: Array<Call>) -> felt252 {
+    let mut sig = array![2];
+    for f in blake::signature() {
+        sig.append(f);
+    }
+    start_cheat_transaction_hash_global(blake::msg());
+    start_cheat_signature_global(sig.span());
+    account.validate(calls)
+}
+
+#[test]
+#[should_panic(expected: "backup key only rotates")]
+fn test_hss_backup_rejects_rotate_on_other_contract() {
+    let account = deploy("HssWotsc4H10Account", pqbench_hss::fixtures::wotsc4_h10::top_key());
+    send_backup(account, rotate_call(0x1234.try_into().unwrap()));
+}
+
+#[test]
+#[should_panic(expected: "backup key only rotates")]
+fn test_hss_backup_rejects_rotate_plus_second_call() {
+    let account = deploy("HssWotsc4H10Account", pqbench_hss::fixtures::wotsc4_h10::top_key());
+    let mut calls = rotate_call(account.contract_address);
+    calls
+        .append(
+            Call {
+                to: account.contract_address,
+                selector: selector!("hss_state"),
+                calldata: array![].span(),
+            },
+        );
+    send_backup(account, calls);
+}
+
 #[test]
 #[should_panic(expected: "invalid backup signature")]
 fn test_hss_backup_rejects_tampered() {
