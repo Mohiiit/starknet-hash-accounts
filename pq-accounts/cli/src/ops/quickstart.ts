@@ -2,7 +2,7 @@ import path from "node:path";
 import { stark } from "starknet";
 import { createProvider } from "../starknet.js";
 import { mint, predeployedAccounts } from "../devnet.js";
-import { demoKeyPath, falconSignerMaterial } from "../options.js";
+import { demoKeyPath, envSignerCommand, falconSignerMaterial } from "../options.js";
 import { resolveScheme } from "../schemes/registry.js";
 import type { Felt, SignerMaterial } from "../schemes/types.js";
 import { ensureDeclared } from "./declare.js";
@@ -57,10 +57,15 @@ function defaultSigner(schemeKey: string): { material: SignerMaterial; usedDemoK
     return { material: { kind: "private-key", privateKey: stark.randomAddress() }, usedDemoKey: false };
   }
   const falconPy = process.env.PQ_FALCON_PY;
+  const external = envSignerCommand();
+  if (external && !(schemeKey.startsWith("falcon") && falconPy)) {
+    return { material: external, usedDemoKey: false };
+  }
   if (!falconPy) {
     throw new Error(
       "Falcon quickstart needs a falcon.py checkout: " +
-        "git clone https://github.com/tprest/falcon.py, then set PQ_FALCON_PY to its path."
+        "git clone https://github.com/tprest/falcon.py, then set PQ_FALCON_PY to its path. " +
+        "Other schemes need an external signer via PQ_SIGNER_COMMAND (and PQ_SIGNER_ARGS)."
     );
   }
   const keyFile = process.env.PQ_FALCON_KEY ?? demoKeyPath();

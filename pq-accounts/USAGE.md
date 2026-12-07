@@ -111,6 +111,8 @@ Configuration is environment-only:
 | `PQ_PRIVATE_KEY` | private key for `ecdsa-stark` | — |
 | `PQ_FUNDER_ADDRESS` / `PQ_FUNDER_PRIVATE_KEY` | funded account for declarations | devnet predeployed account |
 | `PQ_PYTHON` | python executable for the signer (the `.venv` one) | `python3` |
+| `PQ_SIGNER_COMMAND` | external signer for schemes without a bundled signer (the SLH-DSA schemes) | — |
+| `PQ_SIGNER_ARGS` | its arguments, as a JSON array of strings | `[]` |
 
 The same variables configure the CLI (flags take precedence).
 
@@ -124,6 +126,8 @@ The same variables configure the CLI (flags take precedence).
 | `falcon-512-shake` | `Falcon512ShakeAccount` | 60 felts (hint layout) | standard SHAKE-256 |
 | `falcon-512-shake-direct` | `Falcon512ShakeDirectAccount` | 31 felts (`s1 \|\| salt`) | standard SHAKE-256 |
 | `falcon-512-poseidon` | `Falcon512PoseidonAccount` | 60 felts (hint layout) | native Poseidon |
+| `slh-dsa-blake2s-128s` | `SlhDsaBlake2s128sAccount` | 491 felts | SLH-DSA-128s with BLAKE2s (non-standard) |
+| `slh-dsa-sha2-128s` | `SlhDsaSha2128sAccount` | 491 felts | SLH-DSA-SHA2-128s (over the validation gas cap) |
 
 All Falcon accounts store a 29-felt packed public key. One key file serves every Falcon
 variant: the keypair is hash-to-point agnostic, and the signer selects the construction

@@ -9,12 +9,14 @@
 //   PQ_PRIVATE_KEY         private key for ecdsa-stark
 //   PQ_FUNDER_ADDRESS/_PRIVATE_KEY  funded account for declarations off-devnet
 //   PQ_PYTHON              python executable for the bundled signer (default python3)
+//   PQ_SIGNER_COMMAND      external signer for schemes without a bundled signer (e.g. SLH-DSA)
+//   PQ_SIGNER_ARGS         its arguments, as a JSON array of strings
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { createProvider } from "./starknet.js";
-import { demoKeyPath, falconSignerMaterial, parseSignerOptions } from "./options.js";
+import { demoKeyPath, envSignerCommand, falconSignerMaterial, parseSignerOptions } from "./options.js";
 import { listSchemes, resolveScheme } from "./schemes/registry.js";
 import type { SignerMaterial } from "./schemes/types.js";
 import { mint, predeployedAccounts, resolveFunder } from "./devnet.js";
@@ -32,7 +34,8 @@ function envSigner(schemeKey: string): SignerMaterial {
   if (schemeKey.startsWith("falcon") && process.env.PQ_FALCON_PY) {
     return falconSignerMaterial(process.env.PQ_FALCON_PY, process.env.PQ_FALCON_KEY ?? demoKeyPath());
   }
-  return parseSignerOptions({});
+  const external = schemeKey.startsWith("ecdsa") ? undefined : envSignerCommand();
+  return external ?? parseSignerOptions({});
 }
 
 function ok(value: unknown) {
