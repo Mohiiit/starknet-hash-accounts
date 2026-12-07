@@ -10,6 +10,7 @@ All figures are L2 gas inside an account's `__validate__`, from `scripts/run_ben
 |---|--:|--:|--:|--:|---|
 | **Ratchet** (one WOTS+C key per transaction, next slot root held by the account) | **3,627,282** measured; 3,578,142 to 3,665,502 across signatures | 38 | 604 B | 2 felts | RFC 8554 / SP 800-208 layout, with BLAKE2s, n=16 and WOTS+C |
 | HSS with the verified bottom key cached in the account | 3,594,232, plus 7,232,580 for the switch every 64 transactions | 41 | 636 B | 2 felts | same |
+| **Standard ratchet** ([`lms`](crates/lms): one LMS_SHAKE_M24_H5 key pair per slot, LMOTS_SHAKE_N24_W1) | 28,660,814 measured; 12.5M to 50.3M across all possible signatures, mean 30.8M | 211 | 4,996 B | 2 felts | NIST SP 800-208 parameter sets, unchanged |
 | Falcon-512, Poseidon hash-to-point (upstream) | 13,615,909 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
 | Falcon-512, BLAKE2s hint (upstream) | 14,380,100 | 60 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
 | Falcon-512, BLAKE2s direct (upstream) | 24,525,310 | 31 | 666 B | 29 felts | FIPS 206 draft, hash-to-point swapped |
@@ -130,6 +131,25 @@ Current efficiency of every measured entry, per crate (the values pinned in
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS LM-OTS w=4, heights 10/10, subtree switch, inside `validate` | 9,280,984 | 66,887 | 9.3% |
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | HSS account, backup-key rotation, inside `validate` | 31,866,244 | 209,199 | 31.9% |
 | [`bench_targets`](crates/bench_targets) / [`hss`](crates/hss) | Ratchet account, backup-key rotation, inside `validate` | 31,914,244 | 209,677 | 31.9% |
+| [`lms`](crates/lms) | SHAKE256/192 over the keccak syscall, one block | 216,417 | 691 | 0.2% |
+| [`lms`](crates/lms) | one `sha256_process_block` (comparison) | 850,475 | 1,956 | 0.9% |
+| [`lms`](crates/lms) | two `sha256_process_block` calls (comparison) | 1,705,790 | 3,953 | 1.7% |
+| [`lms`](crates/lms) | SHAKE256/192 over the keccak syscall, 36 blocks | 6,221,202 | 10,482 | 6.2% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W1, C ground (72 chain steps), inside `validate` | 25,278,715 | 74,647 | 25.3% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W1, 87 chain steps, inside `validate` | 28,262,920 | 81,217 | 28.3% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W1, 89 chain steps, inside `validate` | 28,660,814 | 82,093 | 28.7% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard HSS (SHAKE N24, W1, heights 10/5), normal (second fixture), inside `validate` | 28,828,851 | 82,225 | 28.8% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard HSS (SHAKE N24, W1, heights 10/5), normal, inside `validate` | 30,221,480 | 85,291 | 30.2% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W1, slot 1 (102 chain steps), inside `validate` | 31,247,125 | 87,787 | 31.2% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W2, 129 chain steps (second fixture), inside `validate` | 31,997,208 | 80,872 | 32.0% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W2, 129 chain steps, inside `validate` | 32,031,498 | 81,196 | 32.0% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W1, 117 chain steps, inside `validate` | 34,230,390 | 94,349 | 34.2% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W2, 177 chain steps, inside `validate` | 41,440,924 | 100,896 | 41.4% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard HSS (SHAKE N24, W1, heights 10/5), subtree switch, inside `validate` | 59,414,555 | 167,834 | 59.4% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard HSS (SHAKE N24, W1, heights 10/5), subtree switch (second fixture), inside `validate` | 62,400,140 | 174,416 | 62.4% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W4, 315 chain steps, inside `validate` | 66,190,734 | 147,035 | 66.2% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W4, 405 chain steps, inside `validate` | 83,757,814 | 183,259 | 83.8% |
+| [`bench_targets`](crates/bench_targets) / [`lms`](crates/lms) | Standard ratchet, LMOTS_SHAKE_N24_W4, 435 chain steps, inside `validate` | 89,614,794 | 195,347 | 89.6% |
 | [`ntt`](crates/ntt) | forward 512-point transform | 8,895,740 | 81,826 | 8.9% |
 | [`ntt`](crates/ntt) | forward transform, unreduced output | 7,832,270 | 73,587 | 7.8% |
 | [`ntt`](crates/ntt) | generated Falcon-512 transform, felt input | 2,137,010 | 15,635 | 2.1% |
