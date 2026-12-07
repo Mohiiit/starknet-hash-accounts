@@ -1283,6 +1283,113 @@ fn blake_climb(
     Some(node)
 }
 
+type Crumb = BoundedInt<0, 3>;
+type Pow2b = UnitInt<4>;
+const POW2B_NZ: NonZero<Pow2b> = 4;
+impl DivRemNibBy4 of DivRemHelper<Nib, Pow2b> {
+    type DivT = Crumb;
+    type RemT = Crumb;
+}
+/// The WOTS+ checksum for w = 4: `64 * 3 - sum(digits)`, at most 192.
+type Csum4 = BoundedInt<0, 192>;
+impl DivRemCsum4By4 of DivRemHelper<Csum4, Pow2b> {
+    type DivT = BoundedInt<0, 48>;
+    type RemT = Crumb;
+}
+impl DivRemCsum4bBy4 of DivRemHelper<BoundedInt<0, 48>, Pow2b> {
+    type DivT = BoundedInt<0, 12>;
+    type RemT = Crumb;
+}
+impl DivRemCsum4cBy4 of DivRemHelper<BoundedInt<0, 12>, Pow2b> {
+    type DivT = Crumb;
+    type RemT = Crumb;
+}
+
+/// Appends the two base-4 digits of nibble `n`, most significant first; returns their sum.
+#[inline(always)]
+fn blake_push_crumbs(ref digits: Array<u32>, n: Nib) -> felt252 {
+    let (hi, lo) = bounded_int_div_rem(n, POW2B_NZ);
+    digits.append(upcast(hi));
+    digits.append(upcast(lo));
+    upcast::<Crumb, felt252>(hi) + upcast(lo)
+}
+
+/// Appends the sixteen base-4 digits of the four bytes of little-endian word `w` (most
+/// significant digit of the first byte first) and returns their sum.
+fn blake_push_digits_w4(ref digits: Array<u32>, w: u32) -> felt252 {
+    let (q, n0) = bounded_int_div_rem(w, POW4_NZ);
+    let (q, n1) = bounded_int_div_rem(q, POW4_NZ);
+    let (q, n2) = bounded_int_div_rem(q, POW4_NZ);
+    let (q, n3) = bounded_int_div_rem(q, POW4_NZ);
+    let (q, n4) = bounded_int_div_rem(q, POW4_NZ);
+    let (q, n5) = bounded_int_div_rem(q, POW4_NZ);
+    let (n7, n6) = bounded_int_div_rem(q, POW4_NZ);
+    blake_push_crumbs(ref digits, n1)
+        + blake_push_crumbs(ref digits, n0)
+        + blake_push_crumbs(ref digits, n3)
+        + blake_push_crumbs(ref digits, n2)
+        + blake_push_crumbs(ref digits, n5)
+        + blake_push_crumbs(ref digits, n4)
+        + blake_push_crumbs(ref digits, n7)
+        + blake_push_crumbs(ref digits, n6)
+}
+
+/// The WOTS+ public key for w = 4 with BLAKE2s (see [`TweakableHash::wots_pk`]): 64
+/// message digits from the node words, 4 checksum digits (FIPS 205 Algorithm 7, lines 1-7
+/// with lg_w = 2), each chain completed and appended to the `T_len` word stream at once.
+fn blake_wots_pk_w4(
+    ctx: @Box<[u32; 8]>, layer: u32, tree: u64, leaf: u32, node: Hash, ref sig: Span<felt252>,
+) -> Option<Hash> {
+    let (p0, p1, p2) = blake_adrs_prefix(layer, tree);
+    let (kh, kl) = split16(leaf);
+    let kw2 = swap16(kh) * POW16;
+    let w3 = swap16(kl);
+    let w0 = p0;
+    let w1 = p1;
+    let w2 = p2 + kw2;
+    let ctx = *ctx;
+    let [a, b, c, d] = node;
+    let mut digits: Array<u32> = array![];
+    let sum = blake_push_digits_w4(ref digits, a)
+        + blake_push_digits_w4(ref digits, b)
+        + blake_push_digits_w4(ref digits, c)
+        + blake_push_digits_w4(ref digits, d);
+    // The digit sum is at most 64 * 3 = 192, so the checksum is in [0, 192].
+    let csum: Csum4 = (192 - sum).try_into().unwrap();
+    let (q, c3) = bounded_int_div_rem(csum, POW2B_NZ);
+    let (q, c2) = bounded_int_div_rem(q, POW2B_NZ);
+    let (c0, c1) = bounded_int_div_rem(q, POW2B_NZ);
+    digits.append(upcast(c0));
+    digits.append(upcast(c1));
+    digits.append(upcast(c2));
+    digits.append(upcast(c3));
+    let mut words: Array<u32> = array![p0, p1, p2 + POW8 + kw2, w3, 0];
+    let mut cur: B16 = 0;
+    let mut w4: u32 = 0;
+    for digit in digits {
+        let v = decode_words_nz(*sig.pop_front()?, POW32_NZ)?;
+        let addrs = BLAKE_HASH_ADDRS.span().slice(digit, 3 - digit);
+        let v = blake_chain_run_short(ctx, w0, w1, w2, w3, w4, POW16_NZ, 64 + 38, addrs, v);
+        cur = blake_push_value_shifted(ref words, cur, v, POW16_NZ);
+        w4 += POW8;
+    }
+    // 22 + 68 * 16 = 1110 bytes: 278 words, zero-padded to 288.
+    words.append(upcast(cur));
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    words.append(0);
+    let out = blake_absorb_blocks(ctx, 64, words.span(), 64 + 1110);
+    let [o0, o1, o2, o3, _, _, _, _] = out;
+    Some([o0, o1, o2, o3])
+}
+
 impl Blake2sBytes of ByteHash<Blake2sBackend> {
     fn hash_bytes(data: Span<u8>) -> [u32; 8] {
         let mut words: Array<u32> = array![];
@@ -1326,7 +1433,7 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     /// two zero bytes of the pure interface.
     type Msg = felt252;
     fn fused_wots<P, +SlhParams<P>>() -> bool {
-        SlhParams::<P>::W == 16
+        SlhParams::<P>::W == 16 || SlhParams::<P>::W == 4
     }
 
     fn encode_message(message_hash: felt252) -> felt252 {
@@ -1436,6 +1543,8 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     ) -> Option<Hash> {
         if SlhParams::<P>::W == 16 {
             blake_wots_pk_w16(ctx, layer, tree, leaf, node, ref sig)
+        } else if SlhParams::<P>::W == 4 {
+            blake_wots_pk_w4(ctx, layer, tree, leaf, node, ref sig)
         } else {
             crate::verify::wots_pk_generic::<
                 P, Blake2sBackend,
