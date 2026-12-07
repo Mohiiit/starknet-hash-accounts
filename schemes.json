@@ -178,7 +178,7 @@
       "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
       "notes": "Same bytes hashed as SHA2-128s; hash swapped. Needs cryptographer review.",
       "family": "hash-based (stateless)",
-      "nist_category": "1",
+      "nist_category": "n/a (non-standard hash; FIPS 205 128s parameters)",
       "sig_felts": 491,
       "pubkey_felts": 2,
       "implemented": true,
