@@ -1531,10 +1531,10 @@ pub impl Blake2sHash of TweakableHash<Blake2sBackend> {
     ) -> Hash {
         let [w0, w1, w2, w3] = *base;
         let addrs = BLAKE_HASH_ADDRS.span().slice(start, end - start);
-        if end == 15 {
-            blake_chain_run(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, 64 + 38, addrs, v)
-        } else {
+        if end == 3 {
             blake_chain_run_short(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, 64 + 38, addrs, v)
+        } else {
+            blake_chain_run(*ctx, w0, w1, w2, w3, chain * POW8, POW16_NZ, 64 + 38, addrs, v)
         }
     }
 
