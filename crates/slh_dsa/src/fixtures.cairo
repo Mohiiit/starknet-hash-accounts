@@ -1,6 +1,8 @@
-//! Test fixtures: genuine signatures for every backend and parameter set, an independent
+//! Test fixtures: signatures for every backend and parameter set, an independent
 //! SLH-DSA-SHA2-128-24 known-answer signature, and NIST ACVP vectors (FIPS 205 and the
-//! SP 800-230 128-24 set).
+//! SP 800-230 128-24 set). The 128s and 128f fixtures come from a full FIPS 205 signer; the
+//! 128-24 fixtures (`*_128_24*`) come from a structural test signer that uses random values
+//! for the subtrees a signature never opens.
 
 pub mod blake;
 pub mod blake_128_24;

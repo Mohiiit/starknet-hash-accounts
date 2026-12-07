@@ -6,6 +6,9 @@
 //!
 //! Correctness: each combination accepts its fixture, and fails with "invalid signature"
 //! for a flipped bit in every signature region, a tampered message and a wrong public key.
+//! The 128-24 BLAKE2s and Poseidon fixtures come from a structural test signer (real
+//! secrets and chains, random unopened subtrees); the 128-24 SHA-256 path is also checked
+//! against NIST ACVP vectors and an independent full-tree signature.
 //! The Poseidon permutation and sponge used here are pinned by known-answer values that
 //! the Python reference reproduces.
 
@@ -305,7 +308,7 @@ fn test_sha2_128_24_rejects_flipped_pk_seed() {
 fn test_sha2_128_24_rejects_other_key() {
     check::<
         SlhDsaSha2128_24Verifier,
-    >(sha2_128_24::msg(), poseidon_128s::public_key().span(), sha2_128_24::signature().span());
+    >(sha2_128_24::msg(), blake_128_24::public_key().span(), sha2_128_24::signature().span());
 }
 
 #[test]
@@ -415,7 +418,7 @@ fn test_blake2s_128_24_rejects_flipped_pk_seed() {
 fn test_blake2s_128_24_rejects_other_key() {
     check::<
         SlhDsaBlake2s128_24Verifier,
-    >(blake_128_24::msg(), poseidon_128s::public_key().span(), blake_128_24::signature().span());
+    >(blake_128_24::msg(), sha2_128_24::public_key().span(), blake_128_24::signature().span());
 }
 
 #[test]
