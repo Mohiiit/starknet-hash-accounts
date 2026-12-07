@@ -145,6 +145,44 @@
       "pubkey_felts": 1,
       "implemented": false,
       "notes": "Cheapest Cairo compute; needs research-grade security analysis. Large signature."
+    },
+    {
+      "key": "slh_dsa_sha2_128s",
+      "label": "SLH-DSA-SHA2-128s (standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_sha2_128s",
+      "baseline_test": "bench_baseline_slh_dsa_sha2_128s",
+      "validate_test": "bench_validate_slh_dsa_sha2_128s",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_sha2_128s",
+      "contract": "SlhDsaSha2128sAccount",
+      "standardized": "final (FIPS 205), SHA2 category-1 instantiation",
+      "on_chain_hash": "SHA-256 (sha256_process_block syscall, PK.seed midstate reused)",
+      "notes": "Validated against NIST ACVP vectors. 7856-byte signature, one 16-byte value per felt.",
+      "family": "hash-based (stateless)",
+      "nist_category": "1",
+      "sig_felts": 491,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none"
+    },
+    {
+      "key": "slh_dsa_blake2s_128s",
+      "label": "SLH-DSA-128s BLAKE2s (non-standard)",
+      "package": "pqbench_slh_dsa",
+      "verify_test": "bench_verify_slh_dsa_blake2s_128s",
+      "baseline_test": "bench_baseline_slh_dsa_blake2s_128s",
+      "validate_test": "bench_validate_slh_dsa_blake2s_128s",
+      "validate_baseline_test": "bench_validate_base_slh_dsa_blake2s_128s",
+      "contract": "SlhDsaBlake2s128sAccount",
+      "standardized": "non-standard: FIPS 205 128s construction with BLAKE2s in place of SHA-256",
+      "on_chain_hash": "BLAKE2s (core::blake builtin, PK.seed midstate reused)",
+      "notes": "Same bytes hashed as SHA2-128s; hash swapped. Needs cryptographer review.",
+      "family": "hash-based (stateless)",
+      "nist_category": "1",
+      "sig_felts": 491,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "offchain_prep": "none"
     }
   ]
 }
