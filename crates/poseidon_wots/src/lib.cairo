@@ -3,6 +3,7 @@
 
 pub mod bank;
 pub mod fixtures;
+pub mod lean;
 pub mod params;
 mod walk;
 use pqbench_interface::PqSignatureVerifier;
