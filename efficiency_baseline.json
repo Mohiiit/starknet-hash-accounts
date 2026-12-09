@@ -443,50 +443,50 @@
       "package": "pqbench_targets",
       "test": "bench_validate_pbank4_normal",
       "baseline": "bench_validate_base_pbank4_normal",
-      "l2_gas": 612111,
-      "steps": 4789
+      "l2_gas": 575201,
+      "steps": 4444
     },
     "validate_pbank4_normal2": {
       "package": "pqbench_targets",
       "test": "bench_validate_pbank4_normal2",
       "baseline": "bench_validate_base_pbank4_normal2",
-      "l2_gas": 611781,
-      "steps": 4786
+      "l2_gas": 575771,
+      "steps": 4442
     },
     "validate_pbank4_switch": {
       "package": "pqbench_targets",
       "test": "bench_validate_pbank4_switch",
       "baseline": "bench_validate_base_pbank4_switch",
-      "l2_gas": 1523921,
-      "steps": 8585
+      "l2_gas": 1449901,
+      "steps": 7895
     },
     "validate_pbank4_index_normal": {
       "package": "pqbench_targets",
       "test": "bench_validate_pbank4_index_normal",
       "baseline": "bench_validate_base_pbank4_index_normal",
-      "l2_gas": 710631,
-      "steps": 5817
+      "l2_gas": 673721,
+      "steps": 5472
     },
     "validate_pbank3_normal": {
       "package": "pqbench_targets",
       "test": "bench_validate_pbank3_normal",
       "baseline": "bench_validate_base_pbank3_normal",
-      "l2_gas": 746588,
-      "steps": 6386
+      "l2_gas": 722018,
+      "steps": 6142
     },
     "validate_pbank3_switch": {
       "package": "pqbench_targets",
       "test": "bench_validate_pbank3_switch",
       "baseline": "bench_validate_base_pbank3_switch",
-      "l2_gas": 1792515,
-      "steps": 11775
+      "l2_gas": 1743175,
+      "steps": 11287
     },
     "poseidon_wots_verify": {
       "package": "pqbench_poseidon_wots",
       "test": "bench_verify_poseidon_wots",
       "baseline": "bench_baseline_poseidon_wots",
-      "l2_gas": 447971,
-      "steps": 3217
+      "l2_gas": 411061,
+      "steps": 2872
     }
   }
 }

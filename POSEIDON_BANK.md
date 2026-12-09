@@ -11,17 +11,17 @@ L2 gas is measured inside `validate` by paired subtraction (`efficiency_baseline
 | Account | Validate L2 gas | Signature felts | Validate plus calldata | Cairo steps | Poseidon calls |
 |---|--:|--:|--:|--:|--:|
 | ECDSA (Stark curve), today's accounts | 160,795 | 2 | 171,035 | 1,437 | 0 |
-| **Poseidon bank, nonce-tied** (`PBank4NonceAccount`) | **612,111** | **43** | **832,271** | 4,789 | 211 |
-| Poseidon bank, indexed (`PBank4IndexAccount`) | 710,631 | 44 | 935,911 | 5,817 | 211 |
-| Poseidon bank, 3-bit chains (`PBank3NonceAccount`) | 746,588 | 54 | 1,023,068 | 6,386 | 148 |
+| **Poseidon bank, nonce-tied** (`PBank4NonceAccount`) | **575,201** | **43** | **795,361** | 4,444 | 211 |
+| Poseidon bank, indexed (`PBank4IndexAccount`) | 673,721 | 44 | 899,001 | 5,472 | 211 |
+| Poseidon bank, 3-bit chains (`PBank3NonceAccount`) | 722,018 | 54 | 998,498 | 6,142 | 148 |
 | BLAKE2s bank (HSS, 4-bit WOTS+C, heights 10/10) | 3,963,874 | 43 | 4,184,034 | 29,281 | 0 |
 | BLAKE2s ratchet (the deployable account) | 3,627,282 | 38 | 3,821,842 | 26,709 | 0 |
 | SLH-DSA 128-24 Poseidon, stateless | 2,551,550 | 241 | 3,785,470 | | |
 | SLH-DSA-128s BLAKE2s, stateless | 31,827,204 | 491 | 34,341,124 | | |
 
-- Once every 256 payments, a switch transaction installs the next bank: 1,523,921 L2 gas and 87 felts (`bench_validate_pbank4_switch`). It replaces one normal payment, so spread over 256 payments it adds about 4,400 L2 gas each, calldata included.
-- So one payment costs about 0.84M L2 gas with the nonce-tied Poseidon bank, against 0.17M for ECDSA: about 4.9 times ECDSA. It is about 5 times cheaper than the same bank over BLAKE2s, and about 4.5 times cheaper than stateless SLH-DSA 128-24 over Poseidon.
-- The Cairo steps and Poseidon calls are for the whole `validate` of the measured test. A bare verification (`poseidon_wots_verify`) is 447,971 L2 gas, 3,217 steps and 211 Poseidon permutations.
+- Once every 256 payments, a switch transaction installs the next bank: 1,449,901 L2 gas and 87 felts (`bench_validate_pbank4_switch`). It replaces one normal payment, so spread over 256 payments it adds about 4,300 L2 gas each, calldata included.
+- So one payment costs about 0.80M L2 gas with the nonce-tied Poseidon bank, against 0.17M for ECDSA: about 4.7 times ECDSA. It is about 5.2 times cheaper than the same bank over BLAKE2s, and about 4.7 times cheaper than stateless SLH-DSA 128-24 over Poseidon.
+- The Cairo steps and Poseidon calls are for the whole `validate` of the measured test. A bare verification (`poseidon_wots_verify`) is 411,061 L2 gas, 2,872 steps and 211 Poseidon permutations.
 
 ## How it works
 
@@ -88,8 +88,8 @@ Measured instead: the execution trace of one bare verification, as a Cairo progr
 
 | Verification | Cairo steps | Poseidon builtin | Range checks | Other |
 |---|--:|--:|--:|---|
-| Poseidon bank (PB4) | 2,757 | 211 | 194 | |
-| Poseidon bank (PB3) | 3,792 | 148 | 259 | |
+| Poseidon bank (PB4) | 2,522 | 211 | 162 | |
+| Poseidon bank (PB3) | 3,675 | 148 | 259 | |
 | SLH-DSA 128-24 Poseidon, stateless | 15,081 | 320 | 1,084 | |
 | BLAKE2s bank (HSS 4-bit) | 24,177 | | 4,086 | BLAKE2s opcodes, counted in steps |
 | BLAKE2s ratchet | 21,915 | | 3,676 | BLAKE2s opcodes, counted in steps |

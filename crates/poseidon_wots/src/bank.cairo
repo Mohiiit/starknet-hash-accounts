@@ -196,7 +196,7 @@ pub fn digits<P, impl PP: BankParams<P>>(q_digest: felt252) -> Option<Array<u32>
 #[inline(always)]
 fn word_chains(
     w: u32, ref ys: Span<felt252>, ref tw0: felt252, ref s0: felt252, ref s1: felt252,
-    ref s2: felt252, ref sum: u32,
+    ref s2: felt252, ref sum: felt252,
 ) {
     let (q, b0) = bounded_int_div_rem(w, NZ_POW8);
     let (q, b1) = bounded_int_div_rem(q, NZ_POW8);
@@ -211,12 +211,12 @@ fn word_chains(
 #[inline(always)]
 fn byte_chains(
     b: B8, ref ys: Span<felt252>, ref tw0: felt252, ref s0: felt252, ref s1: felt252,
-    ref s2: felt252, ref sum: u32,
+    ref s2: felt252, ref sum: felt252,
 ) {
     let (hi, lo) = bounded_int_div_rem(b, NZ_NIB);
+    sum += upcast::<_, felt252>(lo) + upcast(hi);
     let lo: u32 = upcast(lo);
     let hi: u32 = upcast(hi);
-    sum += lo + hi;
     let ta = crate::walk::walk15(*ys.pop_front().unwrap(), tw0, lo);
     let tb = crate::walk::walk15(*ys.pop_front().unwrap(), tw0 + SHIFT_W2, hi);
     tw0 += SHIFT_W2 + SHIFT_W2;
@@ -240,7 +240,7 @@ fn leaf_w4(
     let mut s0: felt252 = 0;
     let mut s1: felt252 = 0;
     let mut s2: felt252 = base(seed_sh, layer, tree, T_WOTS_PK, q);
-    let mut sum: u32 = 0;
+    let mut sum: felt252 = 0;
     while let Some(w) = words.pop_front() {
         word_chains(*w, ref ys, ref tw0, ref s0, ref s1, ref s2, ref sum);
     }
@@ -302,6 +302,9 @@ pub fn climb(
     ref path: Span<felt252>,
 ) -> felt252 {
     let base_tree = base(seed_sh, layer, tree, T_TREE, 0);
+    if height == 10 {
+        return crate::walk::climb10(base_tree, q, leaf, ref path);
+    }
     let mut node = leaf;
     let mut idx = q;
     let mut tw_h = base_tree + SHIFT_W2;

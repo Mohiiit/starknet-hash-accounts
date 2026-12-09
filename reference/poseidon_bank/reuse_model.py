@@ -57,7 +57,8 @@ def run(lg, P, S, z, trials=40, seed=1):
         out.append((r, logs[len(logs)//2], logs[0], logs[-1]))
     return out
 
-for (lg, P, S, z) in [(4, 32, 335, 0), (4, 32, 300, 0), (3, 43, 207, 0)]:
-    print(f"lg_w={lg} P={P} S={S} z={z}: reuses -> log2(attacker tries) median [min,max]")
-    for r, med, lo, hi in run(lg, P, S, z):
-        print(f"   r={r}: 2^{med:.1f}  [2^{lo:.1f}, 2^{hi:.1f}]")
+if __name__ == "__main__":
+    for (lg, P, S, z) in [(4, 32, 335, 0), (4, 32, 300, 0), (3, 43, 207, 0)]:
+        print(f"lg_w={lg} P={P} S={S} z={z}: reuses -> log2(attacker tries) median [min,max]")
+        for r, med, lo, hi in run(lg, P, S, z):
+            print(f"   r={r}: 2^{med:.1f}  [2^{lo:.1f}, 2^{hi:.1f}]")
