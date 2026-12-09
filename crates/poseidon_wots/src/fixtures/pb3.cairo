@@ -10,8 +10,7 @@ pub const SWITCH0_NONCE: u64 = 0;
 pub const SWITCH0_MSG: felt252 = 0x7761950851fc75a21a7057d1c3a2ed0baf2b37ce5f9dc4cca929f0e5deafded;
 pub fn switch0() -> Array<felt252> {
     array![
-        0x761297e2a66ca745546105d5056a1eecab9a28545d9958f7fb81884dbd52fe,
-        0x27,
+        0x761297e2a66ca745546105d5056a1eecab9a28545d9958f7fb81884dbd52fe, 0x27,
         0x76517674ba1d304374c21a19708aa8ef06386ecc4cf869e4ef0dae76c161f52,
         0x383af057d4e8871525bc89026c3c0a28eb8a0632f9bdf9e1901a71d2e8f8e53,
         0x5a9d5938547332267ef2118b90c0d8ef571f69a1cd88c9cd09372a10b6bf57b,
@@ -64,8 +63,7 @@ pub fn switch0() -> Array<felt252> {
         0x5f993a17e9e939ab59b18639265450c630b70128ce0867fdac24961f6a3389e,
         0x7d2e64cea264030a1cbbcf10d46197ea5b719a82ed90baa791c7dfd2a9d90a1,
         0x47c8bfa32054a844455ccf28113d33a1823f78bf1be56160bd91fb08efae331,
-        0x35c51c8f011fc52b6746b3ebc6b21d9ce2a180cbc295c1f7b3031831d36b4bd,
-        0x1230,
+        0x35c51c8f011fc52b6746b3ebc6b21d9ce2a180cbc295c1f7b3031831d36b4bd, 0x1230,
         0x22a58962da32e70b2b7d9848b77d2ac4c91605e20e82d28314423413a0f64cd,
         0x2bc1deea343dcf97509c1e999eafe1077b8dd5eeb11468d43a409b8ae079a47,
         0x3000342a73bd422e2588ea6acb52cd366567169ae76f6ee33036246b8afa58d,
@@ -126,8 +124,7 @@ pub const NORMAL1_NONCE: u64 = 1;
 pub const NORMAL1_MSG: felt252 = 0x62cbc011dce01fba59bd17705321d196830aafe899593b81ced4f9951fad62d;
 pub fn normal1() -> Array<felt252> {
     array![
-        0x26c,
-        0x3a2a6738c3a4d6210ceacc853b0e9a0b0ae83a55562e19186f49d63f3af4220,
+        0x26c, 0x3a2a6738c3a4d6210ceacc853b0e9a0b0ae83a55562e19186f49d63f3af4220,
         0x11959f3b884aa2f2b273048c3ed7309a39b8969562541473c5939b0dcb1d0f1,
         0x32ba39adf23f41659caa7e37bf71512d1c574ebe6ec0a21b9de06e996fd2021,
         0x2cc3ce2becef00995b17b32e5d1727a60d5bc822b34a2194a0fb00dfeda1798,
@@ -187,8 +184,7 @@ pub const BUMP2A_NONCE: u64 = 2;
 pub const BUMP2A_MSG: felt252 = 0x6804c1fc2a5ed39cf191191f2d335e095e62794fdf52800791fdb6a6fd7181;
 pub fn bump2a() -> Array<felt252> {
     array![
-        0x1350,
-        0xcf22edb6fcf5cea8cc53edc8710abffb99326833face9d887c910c6e7d4d09,
+        0x1350, 0xcf22edb6fcf5cea8cc53edc8710abffb99326833face9d887c910c6e7d4d09,
         0x277d8d80679fae26caf82ecf68233763540ea924563712b71da53f649c78318,
         0x546e7d61f8afa50ac5474ebf5bdb585b8121d9cc64dd166b7ea2961d084010e,
         0xb808fe89fc68768ae5cf11c8fc6f97a54db791ba6b3beee1cafe33461b5fca,
@@ -248,8 +244,7 @@ pub const BUMP2B_NONCE: u64 = 2;
 pub const BUMP2B_MSG: felt252 = 0x1f78954e1614799be66abfa9004ec6ae9fa8729086e64225b6429a1c4dd252e;
 pub fn bump2b() -> Array<felt252> {
     array![
-        0x81d,
-        0x255a528ad57e7a9fdbdd9f4c039b9a3ec1117bb8008040807e70e1f7e60b4b8,
+        0x81d, 0x255a528ad57e7a9fdbdd9f4c039b9a3ec1117bb8008040807e70e1f7e60b4b8,
         0x536aa6f34af4317adfae873db32712052cad672a4378ea827792d3d5d0f0dd8,
         0x21790a06a668e3ac0d321e2ad80004c531930eb19208e88106f4f611c98f292,
         0x5791b672b70117c59a6c336facee4c5dd783ec1361f365d4120a45edda611f7,
@@ -309,8 +304,7 @@ pub const LAST_NONCE: u64 = 255;
 pub const LAST_MSG: felt252 = 0x64e621eb75c817c6cf5d835a184c6dfe50f628b15ba0fbc7741e3dabf5f251e;
 pub fn last() -> Array<felt252> {
     array![
-        0xbdb,
-        0x1e5e2c89798aca89bf0447fb46afaa3305a2f02ec11f514c9d2e983b3f87f71,
+        0xbdb, 0x1e5e2c89798aca89bf0447fb46afaa3305a2f02ec11f514c9d2e983b3f87f71,
         0x249e93639f11d20f34f7c473d2768ec30163946251d9a45966abbadb96e0d9,
         0x3683874bddfd4d37759ad0e7529cf07ad10a26bd94e3ae51121b09581c8882d,
         0x21524c1b01add9c3ae6c9b39bc19a7b85a56f1a05b7d375714e2e55e4e1acc4,
@@ -370,8 +364,7 @@ pub const SWITCH1_NONCE: u64 = 256;
 pub const SWITCH1_MSG: felt252 = 0x65e92d8f16a3bb6b9e7ff2b5e54c9b2d8ffd65c7d4064edfacbf63bbc3f756;
 pub fn switch1() -> Array<felt252> {
     array![
-        0x28890a30ec51080b49f71c0d3334a082a8a3bb4b3a046ab12383e5f686b1766,
-        0x142,
+        0x28890a30ec51080b49f71c0d3334a082a8a3bb4b3a046ab12383e5f686b1766, 0x142,
         0x4ecd16ab022af5a4128be57209e4cd709ec36a12fdc8bc635211a80f75e090e,
         0x12ad5c270bfbcb7ee8b41b486d1fc8990c044524b92dfd1586e415b3345ce12,
         0x378f3c411cfac0e57891ddc98df9ed215ca32d6eae98c3399113095b974f63d,
@@ -424,8 +417,7 @@ pub fn switch1() -> Array<felt252> {
         0x5f993a17e9e939ab59b18639265450c630b70128ce0867fdac24961f6a3389e,
         0x7d2e64cea264030a1cbbcf10d46197ea5b719a82ed90baa791c7dfd2a9d90a1,
         0x47c8bfa32054a844455ccf28113d33a1823f78bf1be56160bd91fb08efae331,
-        0x35c51c8f011fc52b6746b3ebc6b21d9ce2a180cbc295c1f7b3031831d36b4bd,
-        0x808,
+        0x35c51c8f011fc52b6746b3ebc6b21d9ce2a180cbc295c1f7b3031831d36b4bd, 0x808,
         0x49bfeb118c64aa9562ef38fed9aa0c0332f4cc7c06a4961d9259944b59409e8,
         0x7ef7db0ad2cfb8826dd860842eb1ad663045c36d502fe7f99db4bd9152277d2,
         0x257d5f2f359593937745dd00c539a6072b875a8f5d76aeb5dda84a3f3a5895c,
@@ -483,11 +475,11 @@ pub fn switch1() -> Array<felt252> {
 }
 
 pub const NORMAL_B1_NONCE: u64 = 257;
-pub const NORMAL_B1_MSG: felt252 = 0x24449782fc4c281c26db2bac2ac317d8d6eefabdac229253e3c4976d57935dc;
+pub const NORMAL_B1_MSG: felt252 =
+    0x24449782fc4c281c26db2bac2ac317d8d6eefabdac229253e3c4976d57935dc;
 pub fn normal_b1() -> Array<felt252> {
     array![
-        0x252,
-        0x1d40b2758e68885a9a75070c73e962d1911caf30ff7c2016cc507e0e34c2fc0,
+        0x252, 0x1d40b2758e68885a9a75070c73e962d1911caf30ff7c2016cc507e0e34c2fc0,
         0x3bb6d3e9b87b6c3ea99e86a2fc1577a5cf878c2fda4ff729a93fc15d7c8991a,
         0x58fef350757581defcc120a92180ed543d54cd3c2f57297fd5c192382d4dfd9,
         0x64eb3c7213742f7645202a220fb91ac59a8ed95610ee9d132f3aec27c22e09,
@@ -547,8 +539,7 @@ pub const REUSE_A_NONCE: u64 = 3;
 pub const REUSE_A_MSG: felt252 = 0x33ef8287af9ad9670bc0e7e4398a9bdb4a28e8a67a7a70093bd1e9cdbe6e48c;
 pub fn reuse_a() -> Array<felt252> {
     array![
-        0x799,
-        0x53f94abf4732ded668969b75fd621f5e58ec974a145add5c19fe61df98c7497,
+        0x799, 0x53f94abf4732ded668969b75fd621f5e58ec974a145add5c19fe61df98c7497,
         0x5ca57e7879250be844ad50f2853de4ef0e5653d590df52a155e1a6a55ce4f97,
         0x16ade84ac157a36bd60b466ad09102b09b31d783536b47a3593c28151d1b13c,
         0x5762bd70934025d8b29cda3027bf8101da8781ad528a16b4285f7292c63ba59,
@@ -608,8 +599,7 @@ pub const REUSE_B_NONCE: u64 = 3;
 pub const REUSE_B_MSG: felt252 = 0x385486e00619551284f6141915ac210c5aee4909b8e6fef651a0ffff7dd7ec2;
 pub fn reuse_b() -> Array<felt252> {
     array![
-        0x6d9,
-        0x53f94abf4732ded668969b75fd621f5e58ec974a145add5c19fe61df98c7497,
+        0x6d9, 0x53f94abf4732ded668969b75fd621f5e58ec974a145add5c19fe61df98c7497,
         0x5783708186409beef7250e6d3d103e08d5c8cef9ca8339c52daf706befb3ac0,
         0x65006e4efbfb38f3d640c886ff4f8568f1aea6a8bcc076a201d740de74ab848,
         0x1b4c9f9ff912907acb9f2952675a44dbaf4ec8c4207e54746ab643b61208d62,

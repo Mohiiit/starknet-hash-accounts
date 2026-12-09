@@ -20,6 +20,8 @@ pub trait BankParams<P> {
     const B: u64;
     /// Top height: 2^H_TOP banks.
     const H_TOP: u32;
+    /// 2^H_TOP: banks per key. A bank index must be below it.
+    const BANKS: u64;
     /// Felts in a normal (nonce-tied) signature: `1 + P + H`.
     const NORMAL_LEN: u32;
     /// Felts in a switch signature: `2 + P + H_TOP + NORMAL_LEN`.
@@ -41,6 +43,7 @@ pub impl Pb4Params of BankParams<Pb4> {
     const K: u32 = 4;
     const B: u64 = 256;
     const H_TOP: u32 = 10;
+    const BANKS: u64 = 1024;
     const NORMAL_LEN: u32 = 43;
     const SWITCH_LEN: u32 = 87;
 }
@@ -60,6 +63,7 @@ pub impl Pb3Params of BankParams<Pb3> {
     const K: u32 = 4;
     const B: u64 = 256;
     const H_TOP: u32 = 10;
+    const BANKS: u64 = 1024;
     const NORMAL_LEN: u32 = 54;
     const SWITCH_LEN: u32 = 109;
 }

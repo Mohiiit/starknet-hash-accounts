@@ -4,7 +4,9 @@ use pqbench_poseidon_wots::fixtures::pb4;
 use pqbench_poseidon_wots::params::Pb4;
 
 fn digest() -> felt252 {
-    let m = poseidon_hash_span(array![TAG_PAY, pb4::SEED, pb4::BANK0_ROOT, 0, 4, pb4::NORMAL1_MSG].span());
+    let m = poseidon_hash_span(
+        array![TAG_PAY, pb4::SEED, pb4::BANK0_ROOT, 0, 4, pb4::NORMAL1_MSG].span(),
+    );
     let sig = pb4::normal1();
     let (q, _, _) = hades_permutation(m, *sig.at(0), TAG_Q);
     q

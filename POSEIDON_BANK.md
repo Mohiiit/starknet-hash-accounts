@@ -19,8 +19,10 @@ L2 gas is measured inside `validate` by paired subtraction (`efficiency_baseline
 | SLH-DSA 128-24 Poseidon, stateless | 2,551,550 | 241 | 3,785,470 | | |
 | SLH-DSA-128s BLAKE2s, stateless | 31,827,204 | 491 | 34,341,124 | | |
 
-- Once every 256 payments, a switch transaction installs the next bank: 1,449,901 L2 gas and 87 felts (`bench_validate_pbank4_switch`). It replaces one normal payment, so spread over 256 payments it adds about 4,300 L2 gas each, calldata included.
-- So one payment costs about 0.80M L2 gas with the nonce-tied Poseidon bank, against 0.17M for ECDSA: about 4.7 times ECDSA. It is about 5.2 times cheaper than the same bank over BLAKE2s, and about 4.7 times cheaper than stateless SLH-DSA 128-24 over Poseidon.
+- Once every 256 payments, a switch transaction installs the next bank: 1,048,571 L2 gas and 87 felts (`bench_validate_pbank4_switch`). It replaces one normal payment, so spread over 256 payments it adds about 2,700 L2 gas each, calldata included.
+- So one payment costs about 0.80M L2 gas with the nonce-tied Poseidon bank, against 0.17M for ECDSA: about 4.7 times ECDSA.
+- Like for like, the indexed Poseidon bank (0.90M with calldata) costs 4.7 times less than the indexed BLAKE2s bank of the same shape (4.18M). The nonce-tied form saves a further 0.10M by not writing storage.
+- Stateless SLH-DSA 128-24 over Poseidon costs 3.79M with calldata, 4.7 times the nonce-tied bank, and needs no state. It allows at most 2^24 signatures per key.
 - The Cairo steps and Poseidon calls are for the whole `validate` of the measured test. A bare verification (`poseidon_wots_verify`) is 411,061 L2 gas, 2,872 steps and 211 Poseidon permutations.
 
 ## How it works
@@ -61,7 +63,13 @@ Each nonce has 4 keys, so a device can re-sign a payment (a fee bump, a retry) w
 
 **What it does not stop.** The account cannot see how many messages the device signed with one key. If the device signs two different messages with the same key, for example a retry after a crash that lost its counter, both signatures are valid (`test_pbank4_reuse_pair_both_verify`). Each one reveals every chain at a different position. An attacker who collects them knows every chain from the lower of the two positions upward, and can then search for a payment of its own whose digits all sit at or above those positions.
 
-**Measured.** FORGERY_RESULT
+**Measured.** We ran it. At nonce 3 the device signed 4 different payments with one key. From those 4 signatures alone, [`scripts/forge_pbank.py`](scripts/forge_pbank.py) found a signature for an attacker's own payment at the same nonce after 117,779,870 digest tries (about 2^26.8, against 1.49 × 10^8 expected for these 4 signatures). That took about 90 seconds on a 12-core laptop that was also running other jobs. The account accepts the forged payment (`test_pbank4_forgery_from_reused_key`).
+
+- A run with 3 signatures on one key, where 2^29.8 tries were expected, was stopped after 197 CPU-minutes without a hit. By the laptop's measured rate that is about 1 to 3 times its expected work. It was not repeated.
+- For 2 signatures, the model in [`reference/poseidon_bank/reuse_model.py`](reference/poseidon_bank/reuse_model.py) puts the median at about 2^45 tries (2^38.5 to 2^56 across random messages). That is out of reach for a laptop but not a safety margin. It is modelled, not measured.
+- A higher digit sum makes this harder: at `S = 335`, the model's median for 2 signatures is about 2^52.
+
+**When a leaked key can be used.** In the nonce-tied account, the reused key belongs to one nonce. The attacker's payment has to land at that nonce before any of the device's own payments does. Once one lands, the key is dead. So the attack needs the nonce to stay open, for example while the device's retries are stuck. In the indexed account, a leaked key stays valid until the device signs with a later key, because only `next_index` retires it.
 
 **What closes it.** One rule on the device: keep a counter per nonce, and save it before releasing a signature. Each nonce has 4 keys, so a device that follows the rule can retry 3 times without reuse. After a restore from a seed, the device cannot know which keys of the current nonce it released. In that case it must not sign at that nonce with the bank. This benchmark account has no way out of that state; a deployable account would need a stateless backup key, as the BLAKE2s ratchet has.
 
@@ -97,9 +105,9 @@ Measured instead: the execution trace of one bare verification, as a Cairo progr
 | SLH-DSA-128s BLAKE2s | 198,188 | | 42,153 | bitwise 16 |
 | Falcon-512 (Poseidon hash-to-point) | 95,428 | 19 | 18,514 | |
 
-These counts do not rank the schemes by proving cost. Stwo works over the 31-bit Mersenne field. A Poseidon permutation over Starknet's 252-bit field has to be emulated there, while BLAKE2s is a native Stwo opcode. So one Poseidon call may cost much more to prove than one BLAKE2s compression. Only a Stwo run settles which bank is cheaper to prove. Two points hold either way:
+These counts do not rank the schemes by proving cost, because a Poseidon call, a BLAKE2s opcode and a plain Cairo step each cost the prover a different amount. Stwo works over the 31-bit Mersenne field, so a permutation over Starknet's 252-bit field is emulated there, while BLAKE2s is a native opcode. One break-even follows from the table. The BLAKE2s bank runs 21,655 more Cairo steps than the Poseidon bank, which makes 211 Poseidon calls instead: about 100 steps per call. If proving one Poseidon call costs less than proving about 100 Cairo steps, the Poseidon bank is also the cheaper one to prove. Range checks and the BLAKE2s opcodes' own weight are left out of that count. Only a Stwo run settles it. Two points hold either way:
 
-- The Poseidon bank needs 211 permutations per payment. Stateless SLH-DSA 128-24 over the same Poseidon needs 320, which is 1.5 times as many, with no state to track at all. So with Poseidon, a stateless scheme is not an order of magnitude more hashing than the bank; its larger cost on Starknet is the 241-felt signature.
+- The Poseidon bank needs 211 permutations, 2,522 steps and 43 felts per payment. Stateless SLH-DSA 128-24 over the same Poseidon needs 320 permutations, 15,081 steps and 241 felts, allows at most 2^24 signatures per key, and has no state to track. So it is about 1.5 times the hashing of the bank and 6 times the steps, not orders of magnitude more.
 - A claim that a hash-based signature costs more to prove than ML-DSA needs both measured on the same prover. This repository has no ML-DSA verifier yet.
 
 ## Security notes
@@ -129,6 +137,7 @@ cargo build --release --manifest-path reference/poseidon_bank/grind/Cargo.toml
 | A fee bump uses a fresh key of the same nonce | `spare_index` | `test_pbank4_flow` (nonce 2, keys 0 and 1) |
 | A changed message, chain value, path node or spare index fails | `pay_root` | `test_pbank4_rejects_wrong_message`, `_flipped_chain_value`, `_flipped_path_node`, `_changed_spare_index` |
 | A bank installs once, only with the top tree's signature | `check_switch` | `test_pbank4_rejects_reinstalling_bank`, `_switch_with_wrong_bank_root`, `_switch_top_for_other_bank` |
+| A bank past the top tree's 1,024 leaves fails | `top_bank_root` | `test_pbank4_rejects_bank_past_top_tree` |
 | A payment needs its bank installed | `PBank4NonceAccount::validate` | `test_pbank4_rejects_normal_before_switch`, `_bank1_normal_before_switch1` |
 | The indexed account never accepts a key twice | `validate_indexed` | `test_pbank4_index_rejects_used_leaf` |
 | Reusing a key lets an attacker forge | `scripts/forge_pbank.py` | `test_pbank4_forgery_from_reused_key` |

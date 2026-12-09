@@ -86,8 +86,13 @@ fn pay_checked<P, impl PP: pqbench_poseidon_wots::params::BankParams<P>>(
 /// Indexed validation (fixed bank root, stored leaf index). Returns the new state
 /// `(bank, root, next_index)`.
 pub fn validate_indexed<P, impl PP: pqbench_poseidon_wots::params::BankParams<P>>(
-    seed: felt252, top_root: felt252, bank: u64, bank_root: felt252, next_index: u64,
-    tx_hash: felt252, sig: Span<felt252>,
+    seed: felt252,
+    top_root: felt252,
+    bank: u64,
+    bank_root: felt252,
+    next_index: u64,
+    tx_hash: felt252,
+    sig: Span<felt252>,
 ) -> (u64, felt252, u64) {
     let mut sig = sig;
     let per_bank: u64 = PP::B * PP::K.into();
@@ -96,7 +101,9 @@ pub fn validate_indexed<P, impl PP: pqbench_poseidon_wots::params::BankParams<P>
         let (q, g) = read_leaf::<P>(ref sig, bank, per_bank);
         assert!(g >= next_index, "leaf index already used");
         let c = *sig.pop_front().unwrap();
-        let root = pqbench_poseidon_wots::bank::pay_root::<P>(seed, bank_root, bank, q, tx_hash, c, ref sig)
+        let root = pqbench_poseidon_wots::bank::pay_root::<
+            P,
+        >(seed, bank_root, bank, q, tx_hash, c, ref sig)
             .expect('invalid signature');
         assert!(root == bank_root, "invalid signature");
         (bank, bank_root, g + 1)
@@ -110,7 +117,9 @@ pub fn validate_indexed<P, impl PP: pqbench_poseidon_wots::params::BankParams<P>
             .expect('invalid bank signature');
         let (q, g) = read_leaf::<P>(ref sig, b, per_bank);
         let c = *sig.pop_front().unwrap();
-        let root = pqbench_poseidon_wots::bank::pay_root::<P>(seed, new_root, b, q, tx_hash, c, ref sig)
+        let root = pqbench_poseidon_wots::bank::pay_root::<
+            P,
+        >(seed, new_root, b, q, tx_hash, c, ref sig)
             .expect('invalid signature');
         assert!(root == new_root, "invalid signature");
         (b, new_root, g + 1)

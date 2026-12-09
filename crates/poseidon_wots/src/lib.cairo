@@ -5,7 +5,6 @@ pub mod bank;
 pub mod fixtures;
 pub mod params;
 mod walk;
-
 use pqbench_interface::PqSignatureVerifier;
 use crate::params::Pb4;
 
@@ -34,5 +33,4 @@ pub impl PoseidonWotsVerifier of PqSignatureVerifier {
         }
     }
 }
-
 use crate::params::Pb4Params;

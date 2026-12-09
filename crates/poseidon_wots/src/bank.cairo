@@ -52,20 +52,16 @@ pub fn seed_shift(seed: felt252) -> felt252 {
 
 /// The tweak with `w2 = w3 = 0`.
 #[inline(always)]
-fn base(seed_sh: felt252, layer: felt252, tree: felt252, typ1: felt252, keypair: felt252) -> felt252 {
+fn base(
+    seed_sh: felt252, layer: felt252, tree: felt252, typ1: felt252, keypair: felt252,
+) -> felt252 {
     seed_sh + layer * SHIFT_LAYER + tree * SHIFT_TREE + typ1 * SHIFT_TYPE + keypair * SHIFT_KEYPAIR
 }
 
 type Nib4 = BoundedInt<0, 15>;
 type Nib3 = BoundedInt<0, 7>;
-type Q4 = BoundedInt<0, 0x0fffffffffffffffffffffffffffffff>;
 type Q3 = BoundedInt<0, 0x1fffffffffffffffffffffffffffffff>;
-const NZ16: NonZero<UnitInt<16>> = 16;
 const NZ8: NonZero<UnitInt<8>> = 8;
-impl DivRemU128By16 of DivRemHelper<u128, UnitInt<16>> {
-    type DivT = Q4;
-    type RemT = Nib4;
-}
 impl DivRemU128By8 of DivRemHelper<u128, UnitInt<8>> {
     type DivT = Q3;
     type RemT = Nib3;
@@ -195,8 +191,13 @@ pub fn digits<P, impl PP: BankParams<P>>(q_digest: felt252) -> Option<Array<u32>
 /// absorbed into the key sponge in pairs. Adds the digits to `sum`.
 #[inline(always)]
 fn word_chains(
-    w: u32, ref ys: Span<felt252>, ref tw0: felt252, ref s0: felt252, ref s1: felt252,
-    ref s2: felt252, ref sum: felt252,
+    w: u32,
+    ref ys: Span<felt252>,
+    ref tw0: felt252,
+    ref s0: felt252,
+    ref s1: felt252,
+    ref s2: felt252,
+    ref sum: felt252,
 ) {
     let (q, b0) = bounded_int_div_rem(w, NZ_POW8);
     let (q, b1) = bounded_int_div_rem(q, NZ_POW8);
@@ -210,8 +211,13 @@ fn word_chains(
 /// The two chains of byte `b` (low nibble first) and one sponge permutation.
 #[inline(always)]
 fn byte_chains(
-    b: B8, ref ys: Span<felt252>, ref tw0: felt252, ref s0: felt252, ref s1: felt252,
-    ref s2: felt252, ref sum: felt252,
+    b: B8,
+    ref ys: Span<felt252>,
+    ref tw0: felt252,
+    ref s0: felt252,
+    ref s1: felt252,
+    ref s2: felt252,
+    ref sum: felt252,
 ) {
     let (hi, lo) = bounded_int_div_rem(b, NZ_NIB);
     sum += upcast::<_, felt252>(lo) + upcast(hi);
@@ -228,7 +234,11 @@ fn byte_chains(
 
 /// `leaf_from_sig` for 32 four-bit chains (the `Pb4` shape).
 fn leaf_w4(
-    seed_sh: felt252, layer: felt252, tree: felt252, q: felt252, q_digest: felt252,
+    seed_sh: felt252,
+    layer: felt252,
+    tree: felt252,
+    q: felt252,
+    q_digest: felt252,
     ref ys: Span<felt252>,
 ) -> Option<felt252> {
     let v: u256 = q_digest.into();
@@ -253,7 +263,11 @@ fn leaf_w4(
 /// Rebuilds a one-time key's leaf from its signature values `ys` (the first `P` felts are
 /// consumed) for digest `q_digest`. `None` if the digest breaks the WOTS+C rule.
 pub fn leaf_from_sig<P, impl PP: BankParams<P>>(
-    seed_sh: felt252, layer: felt252, tree: felt252, q: felt252, q_digest: felt252,
+    seed_sh: felt252,
+    layer: felt252,
+    tree: felt252,
+    q: felt252,
+    q_digest: felt252,
     ref ys: Span<felt252>,
 ) -> Option<felt252> {
     if PP::LG_W == 4 && PP::L == 32 && PP::P == 32 && PP::S == 300 {
@@ -298,7 +312,12 @@ pub fn leaf_from_sig<P, impl PP: BankParams<P>>(
 
 /// Climbs from leaf `q` through `height` path nodes (consumed from `path`) to a root.
 pub fn climb(
-    seed_sh: felt252, layer: felt252, tree: felt252, q: u32, leaf: felt252, height: u32,
+    seed_sh: felt252,
+    layer: felt252,
+    tree: felt252,
+    q: u32,
+    leaf: felt252,
+    height: u32,
     ref path: Span<felt252>,
 ) -> felt252 {
     let base_tree = base(seed_sh, layer, tree, T_TREE, 0);
@@ -330,7 +349,12 @@ pub fn climb(
 /// implies for leaf `q` of bank `b`, signing `msg` under `bank_root`. `None` if the digest
 /// breaks the WOTS+C rule. The caller compares the result with `bank_root`.
 pub fn pay_root<P, impl PP: BankParams<P>>(
-    seed: felt252, bank_root: felt252, b: u64, q: u32, msg: felt252, c: felt252,
+    seed: felt252,
+    bank_root: felt252,
+    b: u64,
+    q: u32,
+    msg: felt252,
+    c: felt252,
     ref sig: Span<felt252>,
 ) -> Option<felt252> {
     let m = poseidon_hash_span(array![TAG_PAY, seed, bank_root, b.into(), q.into(), msg].span());
@@ -345,6 +369,10 @@ pub fn pay_root<P, impl PP: BankParams<P>>(
 pub fn top_bank_root<P, impl PP: BankParams<P>>(
     seed: felt252, top_root: felt252, b: u64, ref sig: Span<felt252>,
 ) -> Option<felt252> {
+    // The top tree has 2^H_TOP leaves; past them the key is used up.
+    if b >= PP::BANKS {
+        return None;
+    }
     let bank_root = *sig.pop_front()?;
     let c = *sig.pop_front()?;
     let m = poseidon_hash_span(array![TAG_TOP, seed, top_root, b.into(), bank_root].span());

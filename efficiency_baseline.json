@@ -457,8 +457,8 @@
       "package": "pqbench_targets",
       "test": "bench_validate_pbank4_switch",
       "baseline": "bench_validate_base_pbank4_switch",
-      "l2_gas": 1449901,
-      "steps": 7895
+      "l2_gas": 1048571,
+      "steps": 7901
     },
     "validate_pbank4_index_normal": {
       "package": "pqbench_targets",
@@ -478,8 +478,8 @@
       "package": "pqbench_targets",
       "test": "bench_validate_pbank3_switch",
       "baseline": "bench_validate_base_pbank3_switch",
-      "l2_gas": 1743175,
-      "steps": 11287
+      "l2_gas": 1341845,
+      "steps": 11293
     },
     "poseidon_wots_verify": {
       "package": "pqbench_poseidon_wots",

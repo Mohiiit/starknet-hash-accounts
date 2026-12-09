@@ -6,7 +6,7 @@ This is a research fork of OpenZeppelin's [cairo-pq-verifiers](https://github.co
 
 If you are reviewing this, start with [PROTOCOL.md](PROTOCOL.md). It covers both accounts in about 20 minutes: the exact bytes, every check in order, why no key signs twice, and the claim, code and test map.
 
-- **Poseidon key bank: 0.58M L2 gas to validate, 43 felts.** One-time WOTS+C keys in banks of 1,024 over Starknet's Poseidon, with the payment key picked by the transaction nonce, so a normal payment writes nothing. With its calldata a payment costs about 0.80M L2 gas, 4.7 times ECDSA and 5.2 times less than the same bank over BLAKE2s. A measured forgery shows what happens if a device signs two messages with one key. See [POSEIDON_BANK.md](POSEIDON_BANK.md).
+- **Poseidon key bank: 0.58M L2 gas to validate, 43 felts.** One-time WOTS+C keys in banks of 1,024 over Starknet's Poseidon. The transaction nonce picks the payment key, so a normal payment writes nothing. With its calldata a payment costs about 0.80M L2 gas, 4.7 times ECDSA. The indexed form of the same bank costs 4.7 times less than the BLAKE2s bank of the same shape. [POSEIDON_BANK.md](POSEIDON_BANK.md) also measures what happens when a device signs several messages with one key.
 - **Ratchet account: 3.63M L2 gas to validate.** It is a stateful hash-based account (BLAKE2s, WOTS+C) with a 38-felt signature. That is 3.8 times less than the cheapest Falcon-512 account in this repo, and 6.6 times less than the [falcon.provably.fast](https://falcon.provably.fast) contest record for Falcon-512 with standard SHAKE (24,045,594, verify only).
 - **Fully standard account: at most 22.26M.** The [ground ratchet](#the-ground-ratchet-fully-standard) uses only NIST SP 800-208 LMS parameter sets (SHAKE256/192), and its signatures are plain RFC 8554 signatures that the independent pyhsslms library verifies. Every signature the account accepts validates for at most 22,255,486 L2 gas, 7.4% below that contest record.
 - **A deployable wallet.** [`pq-accounts`](pq-accounts) has the ratchet as a SNIP-6 account (`ratchet-blake2s`), with a stateful signer, the SLH-DSA backup key for restores, and an MCP server locked to it. On a local devnet an AI agent with only those tools deployed it, paid, rotated with the backup key and paid again.
@@ -187,7 +187,13 @@ Current efficiency of every measured entry, per crate (the values pinned in
 | [`ntt`](crates/ntt) | generated Falcon-512 transform, `u16` input | 2,137,010 | 15,635 | 2.1% |
 | [`ntt`](crates/ntt) | forward + inverse roundtrip | 22,725,980 | 211,044 | 22.7% |
 | [`ml_dsa_44`](crates/ml_dsa_44) | verify | stub (not yet measured) | — | — |
-| [`poseidon_wots`](crates/poseidon_wots) | verify | stub (not yet measured) | — | — |
+| [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank, one payment key, bare verify | 411,061 | 2,872 | 0.4% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB4), nonce-tied, normal payment, inside `validate` | 575,201 | 4,444 | 0.6% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB4), nonce-tied, the bank's last key, inside `validate` | 575,771 | 4,442 | 0.6% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB4), bank switch, inside `validate` | 1,048,571 | 7,901 | 1.0% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB4), indexed, normal payment, inside `validate` | 673,721 | 5,472 | 0.7% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB3, 3-bit chains), nonce-tied, normal payment, inside `validate` | 722,018 | 6,142 | 0.7% |
+| [`bench_targets`](crates/bench_targets) / [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank (PB3), bank switch, inside `validate` | 1,341,845 | 11,293 | 1.3% |
 
 ECDSA-STARK is the classical scheme in use today, a cost reference rather than a PQ
 candidate. Falcon-512 is the first PQ verifier measured, in five variants that share one
@@ -276,7 +282,7 @@ and improvements are committed via `make ratchet`.
 | [`ecdsa_stark`](crates/ecdsa_stark) | ECDSA-STARK | classical EC (control) | none |
 | [`falcon_512`](crates/falcon_512) | Falcon-512 (FN-DSA); BLAKE2s hint+direct, SHAKE-256 hint+direct, Poseidon variants | lattice (NTRU) | draft, FIPS 206 (standard SHAKE-256; non-standard BLAKE2s / Poseidon) |
 | [`ml_dsa_44`](crates/ml_dsa_44) | ML-DSA-44 (Dilithium) | lattice (module) | final, FIPS 204 |
-| [`poseidon_wots`](crates/poseidon_wots) | Poseidon-WOTS+ | hashing | not standardized |
+| [`poseidon_wots`](crates/poseidon_wots) | Poseidon key bank: one-time WOTS+C keys in Merkle trees over Poseidon; nonce-tied and indexed accounts | hashing, stateful | not standardized |
 | [`hss`](crates/hss) | LMS / HSS with BLAKE2s (n = 16) and WOTS+C; HSS and ratchet accounts | hashing, stateful | not standardized (SP 800-208 approves n = 24 / 32 with SHA-256 or SHAKE256 only) |
 
 ## Method

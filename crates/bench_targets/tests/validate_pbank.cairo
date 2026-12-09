@@ -3,7 +3,7 @@
 //! `validate` call.
 
 use openzeppelin_testing::declare_and_deploy;
-use pqbench_poseidon_wots::fixtures::{pb3, pb4};
+use pqbench_poseidon_wots::fixtures::{pb3, pb4, pb4_forgery};
 use pqbench_targets::pbank::{IPBankAccountDispatcher, IPBankAccountDispatcherTrait};
 use snforge_std::{
     start_cheat_nonce_global, start_cheat_signature_global, start_cheat_transaction_hash_global,
@@ -250,6 +250,14 @@ fn test_pbank4_rejects_switch_top_for_other_bank() {
 }
 
 #[test]
+#[should_panic(expected: 'invalid bank signature')]
+fn test_pbank4_rejects_bank_past_top_tree() {
+    // Nonce 1024 * 256 is bank 1024: the top tree has only 1,024 leaves.
+    let account = pb4_nonce();
+    send(account, 1024 * 256, pb4::SWITCH1_MSG, pb4::switch1());
+}
+
+#[test]
 fn test_pbank4_reuse_pair_both_verify() {
     // Two messages signed with ONE key at nonce 3 (a device bug). Each verifies on its own:
     // the account cannot tell, and the nonce lane does not prevent it. See the forgery test.
@@ -257,6 +265,16 @@ fn test_pbank4_reuse_pair_both_verify() {
     send(account, pb4::SWITCH0_NONCE, pb4::SWITCH0_MSG, pb4::switch0());
     send(account, pb4::REUSE_A_NONCE, pb4::REUSE_A_MSG, pb4::reuse_a());
     send(account, pb4::REUSE_B_NONCE, pb4::REUSE_B_MSG, pb4::reuse_b());
+}
+
+#[test]
+fn test_pbank4_forgery_from_reused_key() {
+    // The device signed several messages with one key at nonce 3 (it lost its per-nonce
+    // counter). From those signatures alone, scripts/forge_pbank.py built a signature for
+    // the attacker's own payment at the same nonce. The account accepts it.
+    let account = pb4_nonce();
+    send(account, pb4::SWITCH0_NONCE, pb4::SWITCH0_MSG, pb4::switch0());
+    send(account, pb4_forgery::NONCE, pb4_forgery::EVIL_MSG, pb4_forgery::forged());
 }
 
 // ---------------------------------------------------------------- PB4, indexed: benches + flow
