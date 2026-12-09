@@ -14,6 +14,7 @@ pqbench_falcon_512 = { path = "../falcon_512" }
 pqbench_slh_dsa = { path = "../slh_dsa" }
 pqbench_hss = { path = "../hss" }
 pqbench_lms = { path = "../lms" }
+pqbench_poseidon_wots = { path = "../poseidon_wots" }
 
 [dev-dependencies]
 snforge_std.workspace = true

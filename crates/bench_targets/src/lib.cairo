@@ -11,6 +11,7 @@
 pub mod ecdsa_stark;
 pub mod falcon_512;
 pub mod hss;
+pub mod pbank;
 pub mod lms_std;
 pub mod slh_dsa;
 

@@ -1,0 +1,13 @@
+[package]
+name = "pbank-grind"
+version = "0.1.0"
+edition = "2021"
+description = "Digest grinder for the Poseidon key bank: signer-side WOTS+C grinding and the key-reuse forgery search."
+
+[dependencies]
+starknet-crypto = "0.8.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

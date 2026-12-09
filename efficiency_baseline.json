@@ -438,6 +438,55 @@
       "baseline": "bench_validate_base_std_ground_102",
       "l2_gas": 29479995,
       "steps": 70885
+    },
+    "validate_pbank4_normal": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank4_normal",
+      "baseline": "bench_validate_base_pbank4_normal",
+      "l2_gas": 612111,
+      "steps": 4789
+    },
+    "validate_pbank4_normal2": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank4_normal2",
+      "baseline": "bench_validate_base_pbank4_normal2",
+      "l2_gas": 611781,
+      "steps": 4786
+    },
+    "validate_pbank4_switch": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank4_switch",
+      "baseline": "bench_validate_base_pbank4_switch",
+      "l2_gas": 1523921,
+      "steps": 8585
+    },
+    "validate_pbank4_index_normal": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank4_index_normal",
+      "baseline": "bench_validate_base_pbank4_index_normal",
+      "l2_gas": 710631,
+      "steps": 5817
+    },
+    "validate_pbank3_normal": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank3_normal",
+      "baseline": "bench_validate_base_pbank3_normal",
+      "l2_gas": 746588,
+      "steps": 6386
+    },
+    "validate_pbank3_switch": {
+      "package": "pqbench_targets",
+      "test": "bench_validate_pbank3_switch",
+      "baseline": "bench_validate_base_pbank3_switch",
+      "l2_gas": 1792515,
+      "steps": 11775
+    },
+    "poseidon_wots_verify": {
+      "package": "pqbench_poseidon_wots",
+      "test": "bench_verify_poseidon_wots",
+      "baseline": "bench_baseline_poseidon_wots",
+      "l2_gas": 447971,
+      "steps": 3217
     }
   }
 }
