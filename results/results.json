@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated": "2026-12-07 16:39",
+    "generated": "2026-12-10 02:00",
     "toolchain": {
       "scarb": "2.18.0",
       "snforge": "0.59.0",
@@ -908,20 +908,115 @@
     },
     {
       "key": "poseidon_wots",
-      "label": "Poseidon-WOTS+ (hash-based)",
-      "family": "hash-based (non-standard)",
+      "label": "Poseidon key bank (WOTS+C, stateful)",
+      "family": "hash-based, stateful (non-standard)",
       "package": "pqbench_poseidon_wots",
       "verify_test": "bench_verify_poseidon_wots",
       "baseline_test": "bench_baseline_poseidon_wots",
-      "nist_category": "TBD",
-      "standardized": "no (custom)",
-      "on_chain_hash": "Poseidon (on-chain)",
-      "offchain_prep": "none (all on-chain)",
-      "sig_felts": 560,
-      "pubkey_felts": 1,
-      "implemented": false,
-      "notes": "Cheapest Cairo compute; needs research-grade security analysis. Large signature.",
-      "measured": false
+      "nist_category": "1 by structure (128-bit digest); Poseidon not NIST-analysed",
+      "standardized": "no (WOTS+C is not in FIPS 205 or SP 800-208)",
+      "on_chain_hash": "Poseidon (native hades_permutation), felt-native tweakable hash",
+      "offchain_prep": "signer grinds the digest counter (about 2^9.8 tries); keeps a per-nonce key counter",
+      "sig_felts": 44,
+      "pubkey_felts": 2,
+      "implemented": true,
+      "notes": "One-time keys in banks of 1,024 under a top tree, all Poseidon. The bare verify takes [q, C, y[32], path[10]] (44 felts); the nonce-tied account derives q from the transaction nonce, so its signature is 43 felts and a normal payment writes no storage. Stateful: a device that signs two messages with one key enables forgery (see POSEIDON_BANK.md).",
+      "validate_test": "bench_validate_pbank4_normal",
+      "validate_baseline_test": "bench_validate_base_pbank4_normal",
+      "contract": "PBank4NonceAccount",
+      "measured": true,
+      "verify_l2_gas": 411061,
+      "verify_steps": 2872,
+      "verify_builtins": {
+        "range_check": 170,
+        "poseidon": 211
+      },
+      "calldata_l2_gas": 235520,
+      "pct_of_gas_cap": 0.4111,
+      "pct_of_step_cap": 0.2872,
+      "fits_gas_cap": true,
+      "fits_step_cap": true,
+      "validate_l2_gas": 575201,
+      "validate_steps": 4444,
+      "validate_pct_of_gas_cap": 0.5752,
+      "validate_pct_of_step_cap": 0.4444,
+      "validate_fits": true,
+      "class_felts": 14054,
+      "class_bytes": 514825,
+      "verify_profile": [
+        {
+          "function": "pqbench_poseidon_wots::bank::leaf_w4[734-859]",
+          "flat_steps": 2326,
+          "flat_pct": 62.59,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots_integrationtest::bench::inputs[80-147]",
+          "flat_steps": 659,
+          "flat_pct": 17.73,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots::walk::climb10",
+          "flat_steps": 222,
+          "flat_pct": 5.97,
+          "harness": false
+        },
+        {
+          "function": "core::poseidon::_poseidon_hash_span_inner",
+          "flat_steps": 102,
+          "flat_pct": 2.74,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots::fixtures::pb4::normal1",
+          "flat_steps": 90,
+          "flat_pct": 2.42,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots::bank::leaf_w4",
+          "flat_steps": 88,
+          "flat_pct": 2.37,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots::PoseidonWotsVerifier::verify",
+          "flat_steps": 65,
+          "flat_pct": 1.75,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots::bank::pay_root",
+          "flat_steps": 60,
+          "flat_pct": 1.61,
+          "harness": false
+        },
+        {
+          "function": "pqbench_poseidon_wots_integrationtest::bench::bench_verify_poseidon_wots",
+          "flat_steps": 46,
+          "flat_pct": 1.24,
+          "harness": false
+        },
+        {
+          "function": "snforge_std::cheatcode::execute_cheatcode_and_deserialize",
+          "flat_steps": 31,
+          "flat_pct": 0.83,
+          "harness": true
+        },
+        {
+          "function": "pqbench_poseidon_wots_integrationtest::bench::bench_verify_poseidon_wots__snforge_internal_test_generated",
+          "flat_steps": 26,
+          "flat_pct": 0.7,
+          "harness": true
+        },
+        {
+          "function": "Contract: SNFORGE_TEST_CODE Function: SNFORGE_TEST_CODE_FUNCTION",
+          "flat_steps": 1,
+          "flat_pct": 0.03,
+          "harness": true
+        }
+      ]
     },
     {
       "key": "slh_dsa_sha2_128s",

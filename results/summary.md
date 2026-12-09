@@ -1,6 +1,6 @@
 # PQ verifier benchmark summary
 
-_Generated 2026-12-07 16:39._
+_Generated 2026-12-10 02:00._
 
 | Scheme | L2 gas | % gas cap | Steps | % step cap | Sig+PK felts | Fits caps |
 |---|--:|--:|--:|--:|--:|:--:|
@@ -10,6 +10,7 @@ _Generated 2026-12-07 16:39._
 | Falcon-512 SHAKE-256 (standard) | 50,163,668 | 50.1637% | 312,892 | 31.2892% | 89 | yes |
 | Falcon-512 SHAKE-256 direct (standard, no hint) | 60,359,788 | 60.3598% | 413,819 | 41.3819% | 60 | yes |
 | Falcon-512 Poseidon (native) | 12,045,449 | 12.0454% | 97,681 | 9.7681% | 89 | yes |
+| Poseidon key bank (WOTS+C, stateful) | 411,061 | 0.4111% | 2,872 | 0.2872% | 46 | yes |
 | SLH-DSA-SHA2-128s (standard) | 1,893,919,415 | 1893.9194% | 4,493,731 | 449.3731% | 493 | no |
 | SLH-DSA-128s BLAKE2s (non-standard) | 31,679,494 | 31.6795% | 207,363 | 20.7363% | 493 | yes |
 | SLH-DSA-128f BLAKE2s (non-standard) | 85,697,138 | 85.6971% | 549,210 | 54.921% | 1070 | yes |
@@ -21,4 +22,3 @@ _Generated 2026-12-07 16:39._
 ## Pending implementation
 
 - **ML-DSA-44 (Dilithium)** (lattice (module)) — Finalized; robust signing. Expected SHAKE-dominated cost in Cairo.
-- **Poseidon-WOTS+ (hash-based)** (hash-based (non-standard)) — Cheapest Cairo compute; needs research-grade security analysis. Large signature.
