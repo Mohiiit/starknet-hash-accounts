@@ -25,3 +25,17 @@ test:
 
 clean:
 	rm -rf target snfoundry_trace crates/*/snfoundry_trace
+
+# Companion measurements are opt-in. Initialize the corresponding benchmark submodule first.
+.PHONY: bench-argent bench-grandpa bench-babe
+ARGENT_CAMPAIGN ?= dec08
+ARGENT_SCHEME ?= argent
+
+bench-argent:
+	python3 benchmarks/argent/offline/replay.py $(ARGENT_CAMPAIGN) $(ARGENT_SCHEME)
+
+bench-grandpa:
+	python3 scripts/check_leanvm_bench.py grandpa
+
+bench-babe:
+	python3 scripts/check_leanvm_bench.py babe

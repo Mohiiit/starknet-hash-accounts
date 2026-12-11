@@ -1,0 +1,6 @@
+[submodule "benchmarks/argent"]
+	path = benchmarks/argent
+	url = https://github.com/Mohiiit/cairo-signature-benchmarks.git
+[submodule "benchmarks/avail"]
+	path = benchmarks/avail
+	url = https://github.com/availproject/pqc-bench.git

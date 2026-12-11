@@ -240,6 +240,10 @@ clients; and a local wallet daemon that plugs the accounts into browser dapps (t
 in Voyager's connect-wallet dialog and sign contract calls with Falcon). The walkthrough
 is [`pq-accounts/USAGE.md`](pq-accounts/USAGE.md), including deploying to Sepolia.
 
+## Companion benchmarks
+
+[Reproduction and measurements](benchmarks/README.md) for the Ratchet and LMS accounts, ArgentAccount validation, and Avail’s experimental leanVM GRANDPA and BABE guests. The comparison includes the two account meters, consensus proof sizes and per-case prove/verify timings.
+
 ## Report
 
 `make report` regenerates these from the latest run:
