@@ -49,7 +49,8 @@ def verify_transfer(case, index, env):
     expected = ["0x1", env["BENCH_STRK_ADDRESS"], "0x83afd3f4caedc6eebf44246fe54e38c95e3179a5ec9ea81740eca5b482d12e",
                 "0x3", env.get("BENCH_RECIPIENT") or env["BENCH_FUNDER_ADDRESS"], "0x1", "0x0"]
     if (tx["type"] != "INVOKE" or int(tx["version"], 16) != 3 or int(tx["tip"], 16) != 0
-        or int(tx["nonce"], 16) != index - 1 or tx["signature"] != case["signature"]
+        or int(tx["nonce"], 16) != index - 1 or int(case["nonce"], 0) != index - 1
+        or tx["signature"] != case["signature"] or [int(x, 0) for x in case["calldata"]] != [int(x, 0) for x in expected]
         or int(tx["sender_address"], 16) != int(addr, 0) or int(val["class_hash"],16) != int(case["account_class"],0)
         or [int(x, 0) for x in tx["calldata"]] != [int(x, 0) for x in expected]
         or header["transactions"] != [h] or receipt["execution_status"] != "SUCCEEDED"
