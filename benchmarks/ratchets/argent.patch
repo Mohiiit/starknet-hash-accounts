@@ -113,7 +113,7 @@
      );
      match result {
          Result::Ok(data) => data.len() == 1 && *data.at(0) == 1,
-@@ -309,16 +328,8 @@
+@@ -309,15 +328,7 @@
      #[inline(always)]
      fn is_valid_signature(self: SignerSignature, hash: felt252) -> bool {
          match self {
@@ -130,4 +130,3 @@
 +            _ => false,
          }
      }
-

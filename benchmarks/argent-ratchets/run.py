@@ -118,6 +118,8 @@ def main():
             for label, verifier in (("wots-ratchet", "wots"), ("lms-ground", "ground")):
                 directory = work / verifier
                 subprocess.run(["node", RATCHETS / "transfer.mjs", verifier, directory, artifacts], env=env, check=True)
+                subprocess.run([sys.executable, RATCHETS / "check_account.py", verifier, artifacts,
+                                directory / "cases/1.json"], check=True)
                 schemes[label] = measure(label, directory, artifacts, env, proof_tools)
             hashes = {r["tx_hash"] for rows in schemes.values() for r in rows}
             if len(hashes) != 9:

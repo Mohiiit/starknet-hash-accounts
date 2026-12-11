@@ -36,7 +36,7 @@ def signature(scheme, master, slot, tx):
         return wots.ratchet_sign(ident, seed, slot, 0, tx)
     current, nxt = ground_slot(master, slot), ground_slot(master, slot + 1)
     c = secrets.token_bytes(ground.N)
-    g, _, _ = ground.grind(current, 0, c, tx, nxt, lambda steps: steps <= 75)
+    g, _, _ = ground.grind(current, 0, c, tx, nxt, lambda steps: steps <= 65)
     sig = current.sign(0, ground.message(tx, nxt, g), c)
     return [
         ground.felt16(nxt.I), ground.felt24(nxt.root), int.from_bytes(g, "little"),

@@ -54,7 +54,7 @@ pub mod Wots {
     }
 }
 
-/// Verifies a 213-felt ground LMS signature with Sam's 75-chain-step limit.
+/// Verifies a 213-felt ground LMS signature with Sam's 65-chain-step limit.
 #[starknet::contract]
 pub mod Ground {
     use core::poseidon::poseidon_hash_span;
@@ -87,7 +87,7 @@ pub mod Ground {
         ) -> bool {
             assert!(owner != 0 && owner == self.ratchet_owner.read(), "wrong ratchet owner");
             let key = RatchetKey { id: self.ratchet_id.read(), root: self.ratchet_state.read() };
-            validate_ground(key, hash, sig, 75);
+            validate_ground(key, hash, sig, 65);
             true
         }
 
