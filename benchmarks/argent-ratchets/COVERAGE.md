@@ -18,7 +18,7 @@ The [comparison image](../../results/argent-transfers.png) shows each configurat
 
 The [117 supplemental observations](prior-argent.json) are paired with a [compressed bundle of their signed INVOKE v3 inputs](prior-signed-invokes.json.gz). The bundle contains 96 accepted transaction records and 21 rejected submissions reconstructed from the signed inputs and resource bounds. All 117 transaction hashes were recomputed. For the 90 timed supplemental proofs, the published digests were checked against the serialized proofs. The complete raw proof binaries are retained separately.
 
-Counts use unique transaction hashes. Nine lattice transfers reappeared in the earlier hash-verifier report and count once in the first integrated run. Raw validation steps are unavailable for those first 12 integrated inputs. Their SNOS transaction steps cover validation, execution and fee processing. Missing metrics are left blank in JSON or marked with a dash in the report.
+Counts use unique transaction hashes. Nine lattice transfers reappeared in the earlier hash-verifier report and count once in the first integrated run. All 117 supplemental inputs have measured raw validation steps. The first 12 integrated inputs were replayed against their original compiled account classes and constructors. All 12 replay gas figures matched the live traces. The compressed bundle includes their replay fixtures. SNOS transaction steps also cover execution and fee processing. Missing metrics are left blank in JSON or marked with a dash in the report.
 
 ## Cairo sources and reproduction
 

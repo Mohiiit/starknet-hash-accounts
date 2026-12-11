@@ -81,10 +81,10 @@ The image selects one three-input campaign per profile. It prefers the current c
 | Campaign | Account | Accepted | Sierra gas | Validation steps | Signature felts | STWO seconds |
 |---|---|---:|---:|---:|---:|---:|
 | dec08-control | Argent Stark ECDSA | 3/3 | 255,085 | 1,114 | 2 | — |
-| dec08-integrated | Argent Stark ECDSA | 3/3 | 255,085 | — | 2 | 27.02 |
-| dec08-integrated | Falcon-512 SHAKE stored public key | 3/3 | 25,400,043 | — | 64 | 29.21 |
-| dec08-integrated | Falcon-512 SHAKE inline key | 3/3 | 24,672,463 | — | 93 | 29.22 |
-| dec08-integrated | ML-DSA-44 cached | 3/3 | 45,817,098 | — | 83 | 30.06 |
+| dec08-integrated | Argent Stark ECDSA | 3/3 | 255,085 | 1,114 | 2 | 27.02 |
+| dec08-integrated | Falcon-512 SHAKE stored public key | 3/3 | 25,400,043 | 150,259 | 64 | 29.21 |
+| dec08-integrated | Falcon-512 SHAKE inline key | 3/3 | 24,672,463 | 149,642 | 93 | 29.22 |
+| dec08-integrated | ML-DSA-44 cached | 3/3 | 45,817,098 | 287,679 | 83 | 30.06 |
 | dec08-hash | Argent Stark ECDSA | 3/3 | 255,085 | 1,084 | 2 | 26.92 |
 | dec08-hash | Leaf WOTS+ Poseidon | 3/3 | 3,468,525 | 28,055 | 82 | 27.60 |
 | dec08-hash | leanXMSS Keccak · wide | 3/3 | 21,168,340 | 25,752 | 104 | 28.32 |
