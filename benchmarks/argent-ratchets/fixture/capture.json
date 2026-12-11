@@ -1,0 +1,11 @@
+{
+  "block": 104,
+  "transaction": "0x64b6c3d6318d2eed810758eebb071ec2756d69a80aa1406d5747a261830bc38",
+  "snos_transaction_steps": 37787,
+  "snos_seconds": 1.99,
+  "validation_gas": 4063353,
+  "signature_felts": 42,
+  "receipt_l2_gas": 5520113,
+  "pie_sha256": "c8282ad96e86bbf68505a6952813fa1445009c44c8c965a32c5c8481fa39e475",
+  "snos_binary_sha256": "3f49a005330ca215cb3a32ddb41625782622ce3d879f736e64aa70ed6446e17a"
+}

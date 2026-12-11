@@ -23,3 +23,12 @@ python3 benchmarks/argent-ratchets/run.py --output results/argent-ratchets.json 
 ```
 
 With separate node and prover workers, `proof_block.py capture` takes the chain ID, RPC URL, expected transaction hash, block height and SNOS binary. It emits a Cairo PIE, the signed transaction, receipt, trace, linked headers, OS public output and SNOS measurements. Move the resulting directory to the prover and use `proof_block.py prove --dir DIRECTORY --proving-src "$PROVING_SRC"`. This runs STWO with native verification, checks the exact bootloader program, roots, block hashes and OS public output, and captures the `prove_cairo` span. SNOS transaction steps include the transfer and fee. Raw account validation steps cover the Argent validation entrypoint. STWO time covers the whole one-transfer block.
+
+A [WOTS+C transfer PIE](fixture/execution.zip) from the reference campaign permits a full-block proof rerun without a node or wallet. Copy the contents of [fixture](fixture/) to a fresh directory and execute the following command after building the pinned STWO binary. The capture records the expected PIE digest and transaction hash. The [original result](fixture/proof-metrics.json) records the reference prover, verification and timing.
+
+```sh
+cp -R benchmarks/argent-ratchets/fixture /tmp/ratchet-proof-example
+python3 benchmarks/argent-ratchets/proof_block.py prove --dir /tmp/ratchet-proof-example --proving-src "$PROVING_SRC"
+```
+
+The fixture includes public execution of the ratchet account, its verifier and STRK. The [source notices](../argent/reproduction/licenses/) cover Argent, OpenZeppelin and the proof stack. The ratchet implementation comes from this repository.

@@ -76,6 +76,11 @@ jobs:
             args+=(--generate-pie "$GENERATE_PIE" --proving-src "$PROVING_SRC")
           fi
           python benchmarks/argent-ratchets/run.py --output results/argent-ratchets.json "${args[@]}"
+      - name: Replay the 18 historical signed inputs displayed in the image
+        run: |
+          python scripts/replay_argent_validation.py \
+            benchmarks/argent/offline/fixtures/dec08/{argent,xp,sp,blms,falcon-stored,ml44}/{1,2,3}.json \
+            --output results/argent-history-replay.json
       - name: Render image, accessible report and README
         env:
           PROVE: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.ARGENT_PROVER_RUNNER != '' }}
@@ -85,7 +90,9 @@ jobs:
             ref+=(--proof-reference benchmarks/argent-ratchets/reference.json)
           fi
           python scripts/argent_report.py --run results/argent-ratchets.json "${ref[@]}" \
-            --source "GitHub Actions #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:12}"
+            --history-replay results/argent-history-replay.json \
+            --source "$GITHUB_REPOSITORY #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:12}" \
+            --workflow-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [[ "$PROVE" == true ]]; then
             cp results/argent-ratchets.json benchmarks/argent-ratchets/reference.json
           fi
@@ -99,6 +106,7 @@ jobs:
           path: |
             README.md
             results/argent-ratchets.json
+            results/argent-history-replay.json
             results/argent-transfers.md
             results/argent-transfers.png
             benchmarks/argent-ratchets/reference.json
@@ -130,7 +138,7 @@ jobs:
             echo "A newer push superseded this report." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          files=(README.md results/argent-ratchets.json results/argent-transfers.md results/argent-transfers.png)
+          files=(README.md results/argent-ratchets.json results/argent-history-replay.json results/argent-transfers.md results/argent-transfers.png)
           if [[ -f "$RUNNER_TEMP/argent-preview/benchmarks/argent-ratchets/reference.json" ]]; then
             files+=(benchmarks/argent-ratchets/reference.json)
           fi

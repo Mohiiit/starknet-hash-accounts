@@ -85,7 +85,7 @@ The GRANDPA fixture verifies leanXMSS in place of deployed Ed25519 and hashes an
 
 ## Continuous signed-transfer reports
 
-Each branch push and pull request runs the native Cairo tests and paired efficiency checks. A separate job starts a disposable Madara node on a GitHub-hosted Linux runner and submits three signed transfers per Argent account. Its run summary includes the validation table. The **argent-readme-preview** artifact contains the rendered PNG, proposed README, Markdown report and underlying transfer observations. The report also indexes the earlier Argent campaigns from the pinned archive.
+Each branch push and pull request runs the native Cairo tests and paired efficiency checks. A separate job starts a disposable Madara node on a GitHub-hosted Linux runner and submits three signed transfers per Argent account. Its run summary includes the validation table. The **argent-readme-preview** artifact contains the rendered PNG, proposed README, Markdown report and underlying transfer observations. The job also replays all 18 archived signed inputs shown in the image’s historical panel in Sierra-gas and raw-step modes, then compares every transaction hash, measurement and signature length with the pinned archive. The December STWO timings stay attached to their original blocks. The report indexes the full earlier campaigns.
 
 A successful push to the repository's default branch publishes the generated files together under `results/` and updates the README. The publisher needs permission to write repository contents and must be allowed by the branch rules. Other branches receive a downloadable preview.
 

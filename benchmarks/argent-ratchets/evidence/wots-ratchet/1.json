@@ -1,0 +1,163 @@
+{
+  "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+  "library_class": "0x1a1c5b677377faefb1a012df1efff5d772591ea3e3a969c53a566692dd2e2d6",
+  "constructor": [
+    "0x5",
+    "0x174f589b5847cf73dcca33e4bd50f10446fd86f994cae6a0e155e9f7b56f72e",
+    "0x1",
+    "0x1a1c5b677377faefb1a012df1efff5d772591ea3e3a969c53a566692dd2e2d6",
+    "0x15e4e14556fa80213edb178a3",
+    "0x2bf198df416fce337f3c83bbae930bab"
+  ],
+  "sender": "0x33fda3554f2f7915575ea47510aa955796b6e578ba38e5756969d7e72c5cb54",
+  "nonce": "0x0",
+  "tx_hash": "0x64b6c3d6318d2eed810758eebb071ec2756d69a80aa1406d5747a261830bc38",
+  "signature": [
+    "0x1",
+    "0x5",
+    "0x174f589b5847cf73dcca33e4bd50f10446fd86f994cae6a0e155e9f7b56f72e",
+    "0x26",
+    "0x7bc9c77d602c9a31944f88ecd3803fcc",
+    "0x0",
+    "0x45fa2bfaf01f5a63d1614d6b23010000",
+    "0xabe1588c542442141599b0f8db1bf546",
+    "0x1e1738c77c0d78ee604f862922d043cb",
+    "0xe112a06bf5b9dc360eb2d1ae9bc75013",
+    "0x3bd2d888e2ff894671d62ea8a0e53927",
+    "0xfd00daba1b3a67ad95fb911137a9cdd6",
+    "0x6755eea0c6ae27a7cd320c55378f90bf",
+    "0x9070055ca569e922bf50c6bed4824d01",
+    "0x3af8d22e671072fe893261c1071a6fe0",
+    "0xf1d2df11fdb3743b8aab91908b08d4e2",
+    "0xe16060fd39d174605bedfa81cbc1cd12",
+    "0x60435d5602f3f08852bf5e800bc3ad3",
+    "0x77de3ab87d3a57abb178fea858f987db",
+    "0xd989277955babf253102574899c14096",
+    "0xf167fcd119347d22c8a64217eaf68a",
+    "0x3767e69ee4d5a2c555b2d35c061ed29b",
+    "0xecb139bef4a599731ea15794cdff2bce",
+    "0x23dbb72996193c77337622dfcaf94964",
+    "0x455d40844e1d3446e437f4034bf0b12b",
+    "0x73938831bced63c83a4f1fec3fc01c1b",
+    "0xbfbea16f375e829d9a8b2d7061c044b4",
+    "0xa505d71bd7269d36497655eaf10ed10c",
+    "0x459dac9233f68bc2bf33ae4d798e78bf",
+    "0x1ec54ad0b8cdeb2bc66f99ce25a0c32f",
+    "0xc05becdb79da37557dc835ed35c3069f",
+    "0x3a2f543f079d6d19775817f3b0ef2345",
+    "0x6a852a9eae1f3e9a68dea2cddaa06cb8",
+    "0x4fece2f938b4c898b6babccad0127a9e",
+    "0x4eb7e4a285ea363fb6d3abea671273b9",
+    "0x86f0b7600b8bd86dbb8b4f7d1fe807b",
+    "0xda85fcf651a9b206c725d189c99021bd",
+    "0x7306b18e90c321443e9150f1d0d09f1d",
+    "0x8fa80c732837a2e55e4c4231f5324706",
+    "0x83713d50ad1bba0af376ac36a8501338",
+    "0x8c804b126e726f9755f35b1b138836e7",
+    "0x971542eb3f818d00044f4291f623b2a8"
+  ],
+  "calldata": [
+    "0x1",
+    "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+    "0x83afd3f4caedc6eebf44246fe54e38c95e3179a5ec9ea81740eca5b482d12e",
+    "0x3",
+    "0x55be462e718c4166d656d11f89e341115b8bc82389c3762a10eade04fcb225d",
+    "0x1",
+    "0x0"
+  ],
+  "initial_storage": [
+    [
+      "0x76985fed7fd8c23626a636c594f8a9fac8dd3df15c9a02fa6f1d945dcac8f0",
+      "0x174f589b5847cf73dcca33e4bd50f10446fd86f994cae6a0e155e9f7b56f72e"
+    ],
+    [
+      "0x3b833b1cbc0f4426a07d7425b2cdcc5178a14e0fb609dc3fe352a20165540f2",
+      "0x15e4e14556fa80213edb178a3"
+    ],
+    [
+      "0x2e6b11014e0d3ee04311c190cc9093bf377f5da42eb21c6e9605f4057b7e033",
+      "0x2bf198df416fce337f3c83bbae930bab00000000"
+    ]
+  ],
+  "gas": 4063353,
+  "steps": 26732,
+  "signed_invoke": {
+    "type": "INVOKE",
+    "version": "0x3",
+    "account_deployment_data": [],
+    "calldata": [
+      "0x1",
+      "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+      "0x83afd3f4caedc6eebf44246fe54e38c95e3179a5ec9ea81740eca5b482d12e",
+      "0x3",
+      "0x55be462e718c4166d656d11f89e341115b8bc82389c3762a10eade04fcb225d",
+      "0x1",
+      "0x0"
+    ],
+    "fee_data_availability_mode": "L1",
+    "nonce": "0x0",
+    "nonce_data_availability_mode": "L1",
+    "paymaster_data": [],
+    "resource_bounds": {
+      "l1_gas": {
+        "max_amount": "0x0",
+        "max_price_per_unit": "0x1"
+      },
+      "l2_gas": {
+        "max_amount": "0x7270e00",
+        "max_price_per_unit": "0x249f0"
+      },
+      "l1_data_gas": {
+        "max_amount": "0x200",
+        "max_price_per_unit": "0x1"
+      }
+    },
+    "sender_address": "0x33fda3554f2f7915575ea47510aa955796b6e578ba38e5756969d7e72c5cb54",
+    "signature": [
+      "0x1",
+      "0x5",
+      "0x174f589b5847cf73dcca33e4bd50f10446fd86f994cae6a0e155e9f7b56f72e",
+      "0x26",
+      "0x7bc9c77d602c9a31944f88ecd3803fcc",
+      "0x0",
+      "0x45fa2bfaf01f5a63d1614d6b23010000",
+      "0xabe1588c542442141599b0f8db1bf546",
+      "0x1e1738c77c0d78ee604f862922d043cb",
+      "0xe112a06bf5b9dc360eb2d1ae9bc75013",
+      "0x3bd2d888e2ff894671d62ea8a0e53927",
+      "0xfd00daba1b3a67ad95fb911137a9cdd6",
+      "0x6755eea0c6ae27a7cd320c55378f90bf",
+      "0x9070055ca569e922bf50c6bed4824d01",
+      "0x3af8d22e671072fe893261c1071a6fe0",
+      "0xf1d2df11fdb3743b8aab91908b08d4e2",
+      "0xe16060fd39d174605bedfa81cbc1cd12",
+      "0x60435d5602f3f08852bf5e800bc3ad3",
+      "0x77de3ab87d3a57abb178fea858f987db",
+      "0xd989277955babf253102574899c14096",
+      "0xf167fcd119347d22c8a64217eaf68a",
+      "0x3767e69ee4d5a2c555b2d35c061ed29b",
+      "0xecb139bef4a599731ea15794cdff2bce",
+      "0x23dbb72996193c77337622dfcaf94964",
+      "0x455d40844e1d3446e437f4034bf0b12b",
+      "0x73938831bced63c83a4f1fec3fc01c1b",
+      "0xbfbea16f375e829d9a8b2d7061c044b4",
+      "0xa505d71bd7269d36497655eaf10ed10c",
+      "0x459dac9233f68bc2bf33ae4d798e78bf",
+      "0x1ec54ad0b8cdeb2bc66f99ce25a0c32f",
+      "0xc05becdb79da37557dc835ed35c3069f",
+      "0x3a2f543f079d6d19775817f3b0ef2345",
+      "0x6a852a9eae1f3e9a68dea2cddaa06cb8",
+      "0x4fece2f938b4c898b6babccad0127a9e",
+      "0x4eb7e4a285ea363fb6d3abea671273b9",
+      "0x86f0b7600b8bd86dbb8b4f7d1fe807b",
+      "0xda85fcf651a9b206c725d189c99021bd",
+      "0x7306b18e90c321443e9150f1d0d09f1d",
+      "0x8fa80c732837a2e55e4c4231f5324706",
+      "0x83713d50ad1bba0af376ac36a8501338",
+      "0x8c804b126e726f9755f35b1b138836e7",
+      "0x971542eb3f818d00044f4291f623b2a8"
+    ],
+    "tip": "0x0",
+    "transaction_hash": "0x64b6c3d6318d2eed810758eebb071ec2756d69a80aa1406d5747a261830bc38"
+  }
+}

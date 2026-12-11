@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 import json
+from itertools import groupby
 from pathlib import Path
 import re
 import tempfile
@@ -47,7 +48,10 @@ def main():
                     (dest / name).symlink_to(path.resolve(strict=True))
 
         replay.ROOT = root
-        metrics = replay.measure(cases, ("sierra-gas", "cairo-steps"))
+        metrics = []
+        # Each Foundry build installs one account and its optional verifier library.
+        for _, series in groupby(cases, key=lambda c: (c["account_class"], c["library_class"])):
+            metrics.extend(replay.measure(list(series), ("sierra-gas", "cairo-steps")))
     rows = [dict(transaction=case["tx_hash"], validation_gas=m["sierra-gas"],
                  validation_steps=m["cairo-steps"], signature_felts=len(case["signature"]))
             for case, m in zip(cases, metrics, strict=True)]

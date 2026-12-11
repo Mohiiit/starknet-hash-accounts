@@ -1,0 +1,16 @@
+{
+  "block": 104,
+  "transaction": "0x64b6c3d6318d2eed810758eebb071ec2756d69a80aa1406d5747a261830bc38",
+  "snos_transaction_steps": 37787,
+  "snos_seconds": 1.99,
+  "validation_gas": 4063353,
+  "signature_felts": 42,
+  "receipt_l2_gas": 5520113,
+  "pie_sha256": "c8282ad96e86bbf68505a6952813fa1445009c44c8c965a32c5c8481fa39e475",
+  "snos_binary_sha256": "3f49a005330ca215cb3a32ddb41625782622ce3d879f736e64aa70ed6446e17a",
+  "proof_seconds": 28.041456,
+  "proof_verified": true,
+  "proof_sha256": "7eb53667ca3974fcceede11a19c863816ce837198a3dee1aa27c70c61f3dabd9",
+  "proof_json_bytes": 17646597,
+  "prover_binary_sha256": "3649b63c9abbaa992c482b8dd6e7cf749fc634f3352c2f704d87f5025bf37b36"
+}

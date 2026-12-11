@@ -1,0 +1,110 @@
+[
+  {
+    "transaction": "0x61bc45449b8f30503797b7f40949465b53fd984082b7eae6242554290a74bd5",
+    "validation_gas": 255085,
+    "validation_steps": 1114,
+    "signature_felts": 2
+  },
+  {
+    "transaction": "0x257778f1572417b472dbccd7bb5d79827131811ad09232d537cade8f4239be0",
+    "validation_gas": 255085,
+    "validation_steps": 1114,
+    "signature_felts": 2
+  },
+  {
+    "transaction": "0x7b0a2efdb07ac2b66c307774a902af34784f696fab8872e5f6c675544fb54f3",
+    "validation_gas": 255085,
+    "validation_steps": 1114,
+    "signature_felts": 2
+  },
+  {
+    "transaction": "0x5531439be99cdd7e877e9555b798d9e20c94bb9fc7726237f8a0328d5ac200e",
+    "validation_gas": 4070570,
+    "validation_steps": 34290,
+    "signature_felts": 56
+  },
+  {
+    "transaction": "0x19dda54857a2f407fb8189f1c7f2687277ac3ea1f7f2b93bc448bfe5efdf0df",
+    "validation_gas": 4070470,
+    "validation_steps": 34290,
+    "signature_felts": 56
+  },
+  {
+    "transaction": "0x1b606ae5bed39a4227c398bf3069ac4d8ce34658fe7f089ea4b2f5f5a42dca8",
+    "validation_gas": 4070470,
+    "validation_steps": 34290,
+    "signature_felts": 56
+  },
+  {
+    "transaction": "0x5a2d050744bef45378cd3399fc37ae8684a3ef049ceee756485199334ca6e85",
+    "validation_gas": 5562126,
+    "validation_steps": 42521,
+    "signature_felts": 259
+  },
+  {
+    "transaction": "0x37da08c908e100fd728c6aabd288b3420694430a36390c08d9e1184e15eafd",
+    "validation_gas": 5548056,
+    "validation_steps": 42356,
+    "signature_felts": 259
+  },
+  {
+    "transaction": "0x369cbc6258221f89c6f3d1785bfae6cc31ef2b2ed9ad420de7a26b6e8b59d52",
+    "validation_gas": 5561546,
+    "validation_steps": 42498,
+    "signature_felts": 259
+  },
+  {
+    "transaction": "0x6a43c15a4dbc591a09174de76550dc80d8fd977f2a028a284389af145b34381",
+    "validation_gas": 8644332,
+    "validation_steps": 59962,
+    "signature_felts": 165
+  },
+  {
+    "transaction": "0x6deaece7158fc7c696d0b1e353abf38b5a39252afed6cf26bfd5c9ab8e5cb60",
+    "validation_gas": 8505122,
+    "validation_steps": 59076,
+    "signature_felts": 165
+  },
+  {
+    "transaction": "0x1c5f543b7d0b8f73e2bd4574f9a64af2c9a8b13dcc220910cd4f28f38eb48bf",
+    "validation_gas": 8366012,
+    "validation_steps": 58191,
+    "signature_felts": 165
+  },
+  {
+    "transaction": "0x4226b23a02b2c418cf866f82b6294c52b4328948b3cffabd996dbf76afca2e7",
+    "validation_gas": 24341339,
+    "validation_steps": 150023,
+    "signature_felts": 64
+  },
+  {
+    "transaction": "0xf86f2563c06bc395531428b78b4023656d37ae6dcb132708f511bea9f0771e",
+    "validation_gas": 24341699,
+    "validation_steps": 150063,
+    "signature_felts": 64
+  },
+  {
+    "transaction": "0x653474587dcc1fb0b647192bf6af5652b69e9146f4aff57d0591dde89ba9a48",
+    "validation_gas": 24344279,
+    "validation_steps": 150084,
+    "signature_felts": 64
+  },
+  {
+    "transaction": "0x64d8d449ee5fbc1e4c48bf127436be86fcb5c38a4ee0aea9cf05dc62a6f1095",
+    "validation_gas": 45771581,
+    "validation_steps": 287254,
+    "signature_felts": 83
+  },
+  {
+    "transaction": "0x3b616f57c390d77b9f6b15b6e6a374a544a09e929cc8595d6d280e983f39c1e",
+    "validation_gas": 45939531,
+    "validation_steps": 288913,
+    "signature_felts": 83
+  },
+  {
+    "transaction": "0x492ed039a2706ed9e1a0f3d6f51949a5b5aa248ba4a390baec04a4613423d8b",
+    "validation_gas": 46092941,
+    "validation_steps": 290357,
+    "signature_felts": 83
+  }
+]

@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 from datetime import datetime
 from collections import defaultdict
 from pathlib import Path
@@ -18,14 +19,15 @@ from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 ROOT = Path(__file__).resolve().parents[1]
-LABELS = {"argent": "Argent · Stark ECDSA", "wots-ratchet": "BLAKE2s / WOTS+C", "lms-ground": "LMS ground ratchet"}
+LABELS = {"argent": "Argent · Stark ECDSA", "wots-ratchet": "BLAKE2s / WOTS+C", "lms-ground": "LMS ground · cap 65"}
 COLORS = {"argent": "#657483", "wots-ratchet": "#007a69", "lms-ground": "#007a69"}
 METRICS = (
     ("validation_gas", "Account validation", "Mean Sierra gas"),
-    ("validation_steps", "Account execution", "Mean raw validation steps"),
+    ("validation_steps", "Account validation steps", "Mean raw validation steps"),
     ("signature_felts", "Encoded signature", "Mean felts per signed transfer"),
     ("proof_seconds", "Whole-block STWO proof", "Median seconds per one-transfer block"),
 )
+HISTORY_SCHEMES = ("argent", "xp", "sp", "blms", "falcon-stored", "ml44")
 START = "<!-- argent-benchmark:start -->"
 END = "<!-- argent-benchmark:end -->"
 
@@ -92,7 +94,7 @@ def display(field, value):
     return f"{value:,.2f} s" if field == "proof_seconds" else f"{value:,.0f}"
 
 
-def chart(run, proof, source, proof_source, history, path):
+def chart(run, proof, source, proof_source, history, replayed, path):
     """Draw four independent linear scales with the unchanged Argent control in gray."""
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "text.color": "#20353c"})
     fig, panels = plt.subplots(2, 2, figsize=(13.3, 10.3), facecolor="#fafbf8")
@@ -139,12 +141,13 @@ def chart(run, proof, source, proof_source, history, path):
     fig.text(.04, .314, "Ratios use the control in the same panel. Proof dots show individual blocks. Validation excludes execution and fees.",
              fontsize=9, color="#52666a")
     fig.text(.04, .263, "Earlier Argent transfers", fontsize=15, weight="bold")
-    fig.text(.04, .238, "December 8 campaign · separate three-transfer measurements per account", fontsize=9, color="#52666a")
+    history_caption = ("December 8 signed inputs · validation replayed in this run · STWO timings from the December 8 proof campaign"
+                       if replayed else "December 8 campaign · separate three-transfer measurements per account")
+    fig.text(.04, .238, history_caption, fontsize=9, color="#52666a")
     xs = [.04, .55, .69, .81, .94]
     for i, name in enumerate(["Account", "Sierra gas", "Raw steps", "Felts", "STWO seconds"]):
         fig.text(xs[i], .203, name, fontsize=9, weight="bold", ha="right" if i else "left")
-    schemes = ["argent", "xp", "sp", "blms", "falcon-stored", "ml44"]
-    for i, scheme in enumerate(schemes):
+    for i, scheme in enumerate(HISTORY_SCHEMES):
         rows = history["dec08", scheme]
         y = .178 - i * .025
         color = "#657483" if scheme == "argent" else "#6152a4" if scheme in ("falcon-stored", "ml44") else "#007a69"
@@ -166,6 +169,21 @@ def read_archive():
     return groups
 
 
+def check_history(path, groups):
+    """Bind every fresh validation observation in the image's historical panel to its archived transaction."""
+    expected = {}
+    for scheme in HISTORY_SCHEMES:
+        rows = groups["dec08", scheme]
+        if len(rows) != 3:
+            raise ValueError(f"Incomplete December 8 history for {scheme}")
+        for row in rows:
+            expected[row["tx_hash"]] = (int(row["validation_sierra_gas"]), int(row["validation_vm_steps"]), int(row["signature_felts"]))
+    measured = json.loads(path.read_text())
+    actual = {row["transaction"]: (row["validation_gas"], row["validation_steps"], row["signature_felts"]) for row in measured}
+    if len(expected) != 18 or len(measured) != len(expected) or actual != expected:
+        raise ValueError("Signed-input replay differs from the December 8 observations shown in the image")
+
+
 def archive_table(groups):
     """Summarize every archived campaign and account, preserving its admission outcome."""
     table = ["| Campaign | Account | Accepted | Sierra gas | Validation steps | Signature felts | STWO seconds |",
@@ -183,15 +201,20 @@ def archive_table(groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--history-replay", type=Path, help="Fresh dual-metering observations for all eighteen signed inputs in the historical panel")
     parser.add_argument("--proof-reference", type=Path, help="Complete previous campaign with actual STWO times")
     parser.add_argument("--source", required=True, help="Short run or commit identifier")
+    parser.add_argument("--workflow-url", help="GitHub Actions run that generated the observations")
     parser.add_argument("--output", type=Path, default=ROOT / "results")
     parser.add_argument("--readme", type=Path, default=ROOT / "README.md")
     args = parser.parse_args()
+    if args.workflow_url and not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/[0-9]+", args.workflow_url):
+        parser.error("Expected a GitHub Actions run URL")
     campaign = read_campaign(args.run)
     run = campaign["schemes"]
     day = campaign["measured_at"][:10]
     source = f"{day} UTC · {args.source}"
+    source_link = f"[{source}]({args.workflow_url})" if args.workflow_url else source
     proof, proof_source, proof_note = None, "", "This run measured validation only."
     retained = False
     if run["argent"][0].get("proof_seconds") is not None:
@@ -215,10 +238,15 @@ def main():
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     history = read_archive()
-    chart(run, proof, source, proof_source, history, out / "argent-transfers.png")
+    if args.history_replay:
+        check_history(args.history_replay, history)
+        target = out / "argent-history-replay.json"
+        if target.resolve() != args.history_replay.resolve():
+            shutil.copyfile(args.history_replay, target)
+    chart(run, proof, source, proof_source, history, bool(args.history_replay), out / "argent-transfers.png")
     pin = check_output(["git", "rev-parse", "HEAD:benchmarks/argent"], cwd=ROOT, text=True).strip()
     archive_url = f"https://github.com/Mohiiit/cairo-signature-benchmarks/blob/{pin}/results"
-    lines = ["# Argent signed transfers", "", source, "", f"Madara image `{campaign['image']}`.", "",
+    lines = ["# Argent signed transfers", "", source_link, "", f"Madara image `{campaign['image']}`.", "",
              "Each account sent three signed INVOKE v3 transfers of one STRK base unit. Gas, steps and felts are arithmetic means. "
              "Steps cover the account validation frame.", "", proof_note, "",
              "| Account | Validation Sierra gas | Validation steps | Signature felts |",
@@ -229,20 +257,29 @@ def main():
     lines.extend(["", "[Transfer observations](argent-ratchets.json)"])
     if proof:
         lines.extend(["", "## Whole-block STWO generation", "",
-                      "Each cell reports the median of three verified one-transfer blocks. "
+                      "STWO seconds are the median measured `prove_cairo` generation span over three verified one-transfer blocks. "
+                      "SNOS execution, setup and proof verification run outside that span. "
+                      "SNOS transaction steps include validation, transfer execution and fees. "
                       "Baseline multiples use the unchanged Argent measurement from that proof run.", ""])
         if retained:
             digest = hashlib.sha256(args.proof_reference.read_bytes()).hexdigest()
             lines.extend([f"Reference captured {reference['measured_at']} at revision `{reference.get('revision') or 'unrecorded'}`. Madara image `{reference['image']}`. "
                           f"[Proof observations](../benchmarks/argent-ratchets/reference.json), SHA-256 `{digest}`.", ""])
-        lines.extend(["| Account | STWO seconds | Relative to Argent |", "|---|---:|---:|"])
+        lines.extend(["| Account | STWO seconds | Relative to Argent | Mean SNOS transaction steps | Median SNOS seconds |", "|---|---:|---:|---:|---:|"])
         control = measurement(proof["argent"], "proof_seconds")
         for key, label in LABELS.items():
             seconds = measurement(proof[key], "proof_seconds")
-            lines.append(f"| {label} | {seconds:.2f} | {seconds / control:.2f}× |")
+            rows = proof[key]
+            steps = f"{mean(r['snos_transaction_steps'] for r in rows):,.0f}" if all(r.get('snos_transaction_steps') for r in rows) else "—"
+            snos = f"{median(r['snos_seconds'] for r in rows):.2f}" if all(r.get('snos_seconds') for r in rows) else "—"
+            lines.append(f"| {label} | {seconds:.2f} | {seconds / control:.2f}× | {steps} | {snos} |")
     lines.extend(["", "## Earlier Argent campaigns", "",
                   "These figures come from the pinned December 8 and 9 campaigns. Each row summarizes three signed inputs. "
                   "Rejected inputs were measured by uncapped validation replay. Only admitted one-transfer blocks have a proof time.", ""])
+    if args.history_replay:
+        lines.extend(["All 18 historical signed inputs displayed in the image were replayed with both metering modes in this run. "
+                      "Gas, raw steps and signature length matched the archived observations for each transaction. "
+                      "The historical STWO column retains its original timing. [Per-input replay observations](argent-history-replay.json)", ""])
     lines.extend(archive_table(history))
     (out / "argent-transfers.md").write_text("\n".join(lines) + "\n")
     original = args.readme.read_text()
@@ -255,7 +292,7 @@ def main():
 
 ![Gas, raw steps, signature felts and whole-block proof time for the three Argent accounts](results/argent-transfers.png)
 
-{source}. {proof_note} [Per-account measurements](results/argent-transfers.md) · [Benchmark methods](benchmarks/README.md)
+{source_link}. {proof_note} [Per-account measurements](results/argent-transfers.md) · [Benchmark methods](benchmarks/README.md)
 
 The [archived comparison]({archive_url}/dec08-accepted.png) includes Falcon-512 SHAKE, cached ML-DSA-44, leanXMSS, leanSPHINCS and LMS variants. The [full measurement index]({archive_url}/samples.csv) includes both admitted and rejected configurations.
 """
