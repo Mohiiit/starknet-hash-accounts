@@ -6,7 +6,7 @@ Madara image `ghcr.io/madara-alliance/madara:manual-945c3f7@sha256:c482cfa5a4fc5
 
 Each account sent three signed INVOKE v3 transfers of one STRK base unit. Gas, steps and felts are arithmetic means. Steps cover the account validation frame.
 
-The same campaign generated and verified the nine whole-block STWO proofs.
+The ratchet campaign generated and verified nine whole-block STWO proofs.
 
 | Account | Validation Sierra gas | Validation steps | Signature felts |
 |---|---:|---:|---:|
@@ -30,7 +30,7 @@ STWO seconds are the median measured `prove_cairo` generation span over three ve
 
 These figures come from the pinned December 8 and 9 campaigns. Each row summarizes three signed inputs. Rejected inputs were measured by uncapped validation replay. Only admitted one-transfer blocks have a proof time.
 
-All 18 historical signed inputs displayed in the image were replayed with both metering modes in this run. Gas, raw steps and signature length matched the archived observations for each transaction. The historical STWO column retains its original timing. [Per-input replay observations](argent-history-replay.json)
+The selected 18 signed inputs from six December 8 accounts were replayed in both metering modes in this run. Gas, raw steps and signature length matched the archived observations for each transaction. The historical STWO column retains its original timing. [Per-input replay observations](argent-history-replay.json)
 
 | Campaign | Account | Accepted | Sierra gas | Validation steps | Signature felts | STWO seconds |
 |---|---|---:|---:|---:|---:|---:|
@@ -71,3 +71,51 @@ All 18 historical signed inputs displayed in the image were replayed with both m
 | dec09 | leanSPHINCS Poseidon | 3/3 | 5,569,333 | 42,594 | 259 | 32.92 |
 | dec09 | StarkWare SPHINCS+ BLAKE2s-128s | 3/3 | 60,708,209 | 458,734 | 260 | 31.90 |
 | dec09 | SLH-DSA-SHAKE-128s | 0/3 | 400,575,863 | 103,148 | 260 | — |
+
+## Additional Argent measurements
+
+The image selects one three-input campaign per profile. It prefers the current control and ratchets, then the matched December 8 matrix, the December 9 additions and the earlier builds. Repeated profiles retain their separate measurements below. The cap-75 pilot was admitted and measured through SNOS. Its blocks have no recorded STWO time.
+
+[Per-input supplemental measurements](../benchmarks/argent-ratchets/prior-argent.json) · [Coverage and scope](../benchmarks/argent-ratchets/COVERAGE.md)
+
+| Campaign | Account | Accepted | Sierra gas | Validation steps | Signature felts | STWO seconds |
+|---|---|---:|---:|---:|---:|---:|
+| dec08-control | Argent Stark ECDSA | 3/3 | 255,085 | 1,114 | 2 | — |
+| dec08-integrated | Argent Stark ECDSA | 3/3 | 255,085 | — | 2 | 27.02 |
+| dec08-integrated | Falcon-512 SHAKE stored public key | 3/3 | 25,400,043 | — | 64 | 29.21 |
+| dec08-integrated | Falcon-512 SHAKE inline key | 3/3 | 24,672,463 | — | 93 | 29.22 |
+| dec08-integrated | ML-DSA-44 cached | 3/3 | 45,817,098 | — | 83 | 30.06 |
+| dec08-hash | Argent Stark ECDSA | 3/3 | 255,085 | 1,084 | 2 | 26.92 |
+| dec08-hash | Leaf WOTS+ Poseidon | 3/3 | 3,468,525 | 28,055 | 82 | 27.60 |
+| dec08-hash | leanXMSS Keccak · wide | 3/3 | 21,168,340 | 25,752 | 104 | 28.32 |
+| dec08-hash | leanXMSS BLAKE2s · wide | 3/3 | 7,369,860 | 53,094 | 104 | 27.26 |
+| dec08-hash | leanXMSS Keccak | 3/3 | 21,694,120 | 30,213 | 56 | 28.32 |
+| dec08-hash | leanXMSS BLAKE2s | 3/3 | 7,895,540 | 57,553 | 56 | 27.58 |
+| dec08-hash | leanSPHINCS Keccak · wide (fast) | 3/3 | 98,560,947 | 43,758 | 493 | 38.64 |
+| dec08-hash | leanSPHINCS BLAKE2s · wide (fast) | 3/3 | 11,758,321 | 74,988 | 493 | 28.82 |
+| dec08-hash | leanSPHINCS Keccak | 3/3 | 99,156,067 | 48,252 | 259 | 38.42 |
+| dec08-hash | leanSPHINCS BLAKE2s | 3/3 | 12,451,638 | 80,784 | 259 | 28.94 |
+| dec08-hash | leanSPHINCS BLAKE2s · wide5 | 3/3 | 12,824,281 | 85,357 | 490 | 28.87 |
+| dec08-hash | leanSPHINCS BLAKE2s · compact v1 | 3/3 | 13,367,508 | 89,652 | 256 | 29.02 |
+| dec08-hash | SLH-DSA-SHAKE-128-24 · limited-use draft | 3/3 | 66,148,194 | 106,609 | 131 | 33.15 |
+| dec08-hash | leanSPHINCS BLAKE2s · initial | 3/3 | 43,155,499 | 324,791 | 256 | 28.08 |
+| dec08-hash | leanSPHINCS BLAKE2s · wide3 | 3/3 | 13,641,161 | 91,901 | 490 | 27.49 |
+| dec08-hash | LMS SHA-256 M32 H10 W8 | 0/3 | 3,936,331,527 | 965,629 | 102 | — |
+| dec08-hash | SLH-DSA-SHAKE-128s | 0/3 | 396,863,826 | 102,407 | 260 | — |
+| dec08-hash | leanSPHINCS Keccak · initial | 0/3 | 118,991,263 | 209,824 | 256 | — |
+| dec08-hash | leanSPHINCS Keccak · wide5 | 0/3 | 99,646,853 | 54,332 | 490 | — |
+| dec08-hash | leanSPHINCS Keccak · compact v1 | 0/3 | 100,197,193 | 58,694 | 256 | — |
+| dec08-hash | leanSPHINCS Keccak · compact v2 | 0/3 | 99,953,337 | 56,232 | 256 | — |
+| dec08-hash | XMSS SHA2 H10 | 0/3 | 2,189,298,895 | 147,235 | 166 | — |
+| dec08-expansion | Argent Stark ECDSA | 3/3 | 255,085 | 1,114 | 2 | 26.68 |
+| dec08-expansion | leanXMSS Poseidon | 3/3 | 4,070,503 | 34,289 | 56 | 27.15 |
+| dec08-expansion | leanXMSS SHAKE256 | 3/3 | 21,676,230 | 30,046 | 56 | 28.18 |
+| dec08-expansion | leanXMSS SHA3-256 | 3/3 | 21,676,230 | 30,046 | 56 | 28.19 |
+| dec08-expansion | leanSPHINCS Poseidon | 3/3 | 5,568,699 | 42,586 | 259 | 29.69 |
+| dec08-expansion | leanSPHINCS SHAKE256 | 3/3 | 99,153,123 | 48,221 | 259 | 39.29 |
+| dec08-expansion | LMS BLAKE2s M32 W2 | 3/3 | 8,438,861 | 63,418 | 297 | 27.15 |
+| dec08-expansion | LMS BLAKE2s M32 W4 | 3/3 | 8,876,115 | 61,436 | 165 | 27.39 |
+| dec08-expansion | LMS BLAKE2s M32 W8 | 3/3 | 44,976,001 | 288,726 | 99 | 27.70 |
+| dec08-expansion | LMS SHAKE M32 W2 | 3/3 | 57,203,976 | 128,294 | 300 | 31.23 |
+| dec08-expansion | LMS SHAKE M24 W2 | 3/3 | 43,575,595 | 91,017 | 123 | 29.37 |
+| dec11-pilot | LMS ground ratchet · cap 75 pilot | 3/3 | 24,839,931 | 28,894 | 217 | — |

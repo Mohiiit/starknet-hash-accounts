@@ -13,14 +13,10 @@ from pathlib import Path
 from statistics import mean, median
 from subprocess import check_output
 
-import matplotlib
-matplotlib.use("Agg")
-from matplotlib import pyplot as plt
-from matplotlib.lines import Line2D
+from argent_matrix import draw_matrix, select_profiles
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = {"argent": "Argent · Stark ECDSA", "wots-ratchet": "BLAKE2s / WOTS+C", "lms-ground": "LMS ground · cap 65"}
-COLORS = {"argent": "#657483", "wots-ratchet": "#007a69", "lms-ground": "#007a69"}
 METRICS = (
     ("validation_gas", "Account validation", "Mean Sierra gas"),
     ("validation_steps", "Account validation steps", "Mean raw validation steps"),
@@ -94,72 +90,6 @@ def display(field, value):
     return f"{value:,.2f} s" if field == "proof_seconds" else f"{value:,.0f}"
 
 
-def chart(run, proof, source, proof_source, history, replayed, path):
-    """Draw four independent linear scales with the unchanged Argent control in gray."""
-    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "text.color": "#20353c"})
-    fig, panels = plt.subplots(2, 2, figsize=(13.3, 10.3), facecolor="#fafbf8")
-    fig.subplots_adjust(left=.137, right=.94, bottom=.41, top=.8, hspace=1.15, wspace=.7)
-    fig.text(.04, .956, "ARGENTACCOUNT 0.5.0   /   SIGNED STRK TRANSFERS", color="#007a69", weight="bold")
-    fig.text(.04, .905, "Two hash-based ratchets against unchanged Argent", fontsize=23, weight="bold")
-    fig.text(.04, .862, f"Three one-base-unit transfers per account   ·   {source}", color="#50666b")
-    for ax, (field, title, unit) in zip(panels.flat, METRICS):
-        data = proof if field == "proof_seconds" else run
-        ax.set_facecolor("#fafbf8")
-        ax.set_title(title, loc="left", fontsize=14, weight="bold", pad=22)
-        subtitle = unit
-        if field == "proof_seconds" and proof_source:
-            subtitle = f"Median seconds · {proof_source}"
-        ax.text(0, 1.06, subtitle, transform=ax.transAxes, fontsize=8, color="#52666a")
-        ax.spines[:].set_visible(False)
-        if not data:
-            ax.text(0, .48, "No verified proof timing recorded", transform=ax.transAxes, color="#52666a")
-            ax.set_xticks([])
-            ax.set_yticks([])
-            continue
-        keys = list(LABELS)
-        values = [measurement(data[key], field) for key in keys]
-        right_edges = [max(row[field] for row in data[key]) if field == "proof_seconds" else value
-                       for key, value in zip(keys, values)]
-        max_value = max(right_edges)
-        ax.set_yticks(range(len(keys)), list(LABELS.values()), fontsize=8.5)
-        ax.set_ylim(2.5, -.5)
-        ax.set_xlim(0, max_value * 1.48)
-        ax.set_xticks([])
-        ax.tick_params(axis="y", length=0, pad=5)
-        ax.axvline(0, color="#c7d2cf", lw=1)
-        for idx, (key, value) in enumerate(zip(keys, values)):
-            ax.barh(idx, value, height=.28, color=COLORS[key])
-            if field == "proof_seconds":
-                dots = [row[field] for row in data[key]]
-                ax.scatter(dots, [idx] * len(dots), s=16, zorder=3, facecolors="white", edgecolors=COLORS[key])
-            amount = display(field, value)
-            ax.text(max(right_edges[idx], max_value * .004) + max_value * .038, idx,
-                    f"{amount}  ({value / values[0]:.2f}×)", va="center", fontsize=8)
-    legend = [Line2D([], [], lw=6, color=c, label=l) for c, l in
-              [("#657483", "Classical"), ("#007a69", "Hash-based"), ("#6152a4", "Lattice-based")]]
-    fig.legend(handles=legend, loc="lower left", bbox_to_anchor=(.035, .332), frameon=False, ncol=3, fontsize=9)
-    fig.text(.04, .314, "Ratios use the control in the same panel. Proof dots show individual blocks. Validation excludes execution and fees.",
-             fontsize=9, color="#52666a")
-    fig.text(.04, .263, "Earlier Argent transfers", fontsize=15, weight="bold")
-    history_caption = ("December 8 signed inputs · validation replayed in this run · STWO timings from the December 8 proof campaign"
-                       if replayed else "December 8 campaign · separate three-transfer measurements per account")
-    fig.text(.04, .238, history_caption, fontsize=9, color="#52666a")
-    xs = [.04, .55, .69, .81, .94]
-    for i, name in enumerate(["Account", "Sierra gas", "Raw steps", "Felts", "STWO seconds"]):
-        fig.text(xs[i], .203, name, fontsize=9, weight="bold", ha="right" if i else "left")
-    for i, scheme in enumerate(HISTORY_SCHEMES):
-        rows = history["dec08", scheme]
-        y = .178 - i * .025
-        color = "#657483" if scheme == "argent" else "#6152a4" if scheme in ("falcon-stored", "ml44") else "#007a69"
-        fig.text(xs[0], y, rows[0]["display_name"], color=color, fontsize=10)
-        for j, field in enumerate(["validation_sierra_gas", "validation_vm_steps", "signature_felts", "stwo_prove_seconds"], 1):
-            values = [float(row[field]) for row in rows]
-            value = f"{median(values):.2f}" if field == "stwo_prove_seconds" else f"{mean(values):,.0f}"
-            fig.text(xs[j], y, value, fontsize=10, ha="right")
-    fig.savefig(path, dpi=150, facecolor=fig.get_facecolor())
-    plt.close(fig)
-
-
 def read_archive():
     """Group the pinned archive by campaign and account for the image and full table."""
     groups = defaultdict(list)
@@ -170,7 +100,7 @@ def read_archive():
 
 
 def check_history(path, groups):
-    """Bind every fresh validation observation in the image's historical panel to its archived transaction."""
+    """Bind every fresh validation observation in the selected archive replay to its archived transaction."""
     expected = {}
     for scheme in HISTORY_SCHEMES:
         rows = groups["dec08", scheme]
@@ -181,7 +111,7 @@ def check_history(path, groups):
     measured = json.loads(path.read_text())
     actual = {row["transaction"]: (row["validation_gas"], row["validation_steps"], row["signature_felts"]) for row in measured}
     if len(expected) != 18 or len(measured) != len(expected) or actual != expected:
-        raise ValueError("Signed-input replay differs from the December 8 observations shown in the image")
+        raise ValueError("Signed-input replay differs from the selected December 8 observations")
 
 
 def archive_table(groups):
@@ -201,7 +131,7 @@ def archive_table(groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True)
-    parser.add_argument("--history-replay", type=Path, help="Fresh dual-metering observations for all eighteen signed inputs in the historical panel")
+    parser.add_argument("--history-replay", type=Path, help="Fresh dual-metering observations for the eighteen selected archived signed inputs")
     parser.add_argument("--proof-reference", type=Path, help="Complete previous campaign with actual STWO times")
     parser.add_argument("--source", required=True, help="Short run or commit identifier")
     parser.add_argument("--workflow-url", help="GitHub Actions run that generated the observations")
@@ -219,7 +149,7 @@ def main():
     retained = False
     if run["argent"][0].get("proof_seconds") is not None:
         proof, proof_source = run, "this run"
-        proof_note = "The same campaign generated and verified the nine whole-block STWO proofs."
+        proof_note = "The ratchet campaign generated and verified nine whole-block STWO proofs."
     elif args.proof_reference:
         reference = read_campaign(args.proof_reference)
         if not reference["schemes"]["argent"][0].get("proof_seconds"):
@@ -243,7 +173,9 @@ def main():
         target = out / "argent-history-replay.json"
         if target.resolve() != args.history_replay.resolve():
             shutil.copyfile(args.history_replay, target)
-    chart(run, proof, source, proof_source, history, bool(args.history_replay), out / "argent-transfers.png")
+    prior = json.loads((ROOT / "benchmarks/argent-ratchets/prior-argent.json").read_text())
+    profiles = select_profiles(run, proof, history, prior, LABELS)
+    draw_matrix(profiles, source, proof_source, out / "argent-transfers.png")
     pin = check_output(["git", "rev-parse", "HEAD:benchmarks/argent"], cwd=ROOT, text=True).strip()
     archive_url = f"https://github.com/Mohiiit/cairo-signature-benchmarks/blob/{pin}/results"
     lines = ["# Argent signed transfers", "", source_link, "", f"Madara image `{campaign['image']}`.", "",
@@ -277,10 +209,17 @@ def main():
                   "These figures come from the pinned December 8 and 9 campaigns. Each row summarizes three signed inputs. "
                   "Rejected inputs were measured by uncapped validation replay. Only admitted one-transfer blocks have a proof time.", ""])
     if args.history_replay:
-        lines.extend(["All 18 historical signed inputs displayed in the image were replayed with both metering modes in this run. "
+        lines.extend(["The selected 18 signed inputs from six December 8 accounts were replayed in both metering modes in this run. "
                       "Gas, raw steps and signature length matched the archived observations for each transaction. "
                       "The historical STWO column retains its original timing. [Per-input replay observations](argent-history-replay.json)", ""])
     lines.extend(archive_table(history))
+    prior_groups = defaultdict(list)
+    for row in prior:
+        prior_groups[row["campaign"], row["scheme"]].append(row)
+    lines.extend(["", "## Additional Argent measurements", "",
+                  "The image selects one three-input campaign per profile. It prefers the current control and ratchets, then the matched December 8 matrix, the December 9 additions and the earlier builds. Repeated profiles retain their separate measurements below. The cap-75 pilot was admitted and measured through SNOS. Its blocks have no recorded STWO time.",
+                  "", "[Per-input supplemental measurements](../benchmarks/argent-ratchets/prior-argent.json) · [Coverage and scope](../benchmarks/argent-ratchets/COVERAGE.md)", ""])
+    lines.extend(archive_table(prior_groups))
     (out / "argent-transfers.md").write_text("\n".join(lines) + "\n")
     original = args.readme.read_text()
     if original.count(START) != 1 or original.count(END) != 1 or original.index(START) >= original.index(END):
@@ -290,9 +229,9 @@ def main():
     snippet = f"""
 ## Signed transfers through Argent
 
-![Gas, raw steps, signature felts and whole-block proof time for the three Argent accounts](results/argent-transfers.png)
+![Argent signature profiles ranked by validation gas, with raw steps, signature felts, SNOS transaction steps and whole-block proof times](results/argent-transfers.png)
 
-{source_link}. {proof_note} [Per-account measurements](results/argent-transfers.md) · [Benchmark methods](benchmarks/README.md)
+{source_link}. The figure covers {len(profiles)} distinct account profiles and separates admitted transfers from rejected signatures. {proof_note} [Per-campaign measurements](results/argent-transfers.md) · [Coverage and scope](benchmarks/argent-ratchets/COVERAGE.md) · [Benchmark methods](benchmarks/README.md)
 
 The [archived comparison]({archive_url}/dec08-accepted.png) includes Falcon-512 SHAKE, cached ML-DSA-44, leanXMSS, leanSPHINCS and LMS variants. The [full measurement index]({archive_url}/samples.csv) includes both admitted and rejected configurations.
 """

@@ -76,7 +76,7 @@ jobs:
             args+=(--generate-pie "$GENERATE_PIE" --proving-src "$PROVING_SRC")
           fi
           python benchmarks/argent-ratchets/run.py --output results/argent-ratchets.json "${args[@]}"
-      - name: Replay the 18 historical signed inputs displayed in the image
+      - name: Replay 18 signed inputs from six archived accounts
         run: |
           python scripts/replay_argent_validation.py \
             benchmarks/argent/offline/fixtures/dec08/{argent,xp,sp,blms,falcon-stored,ml44}/{1,2,3}.json \

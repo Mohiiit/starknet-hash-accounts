@@ -1,0 +1,94 @@
+{
+  "measured_at": "2026-12-11T03:32:10.860263+00:00",
+  "image": "ghcr.io/madara-alliance/madara:manual-945c3f7@sha256:c482cfa5a4fc5d15c21e33deea6a94178700fa162b2d9159a35d5aef65768729",
+  "revision": "ee813daa794f0a966df0f1cc2bd5f4aff52141e8",
+  "schemes": {
+    "argent": [
+      {
+        "validation_gas": 255085,
+        "validation_steps": 1084,
+        "signature_felts": 2,
+        "tx_hash": "0x44f7d452fbd01850ecaecf79a323f5fd4e0b4c95fa03f6993d1166f58ae75ad",
+        "block": 12,
+        "account_class": "0x73414441639dcd11d1846f287650a00c60c416b9d3ba45d31c651672125b2c2",
+        "library_class": null
+      },
+      {
+        "validation_gas": 255085,
+        "validation_steps": 1084,
+        "signature_felts": 2,
+        "tx_hash": "0x6cd983c91963912f45bccd5f40c597ff3413be435c158e17b4f6b39010ceae3",
+        "block": 13,
+        "account_class": "0x73414441639dcd11d1846f287650a00c60c416b9d3ba45d31c651672125b2c2",
+        "library_class": null
+      },
+      {
+        "validation_gas": 255085,
+        "validation_steps": 1084,
+        "signature_felts": 2,
+        "tx_hash": "0x4e573a40386a7f7eabeed3f6331dbb57c5084eea4d98f59cda31b0a59fdc477",
+        "block": 14,
+        "account_class": "0x73414441639dcd11d1846f287650a00c60c416b9d3ba45d31c651672125b2c2",
+        "library_class": null
+      }
+    ],
+    "wots-ratchet": [
+      {
+        "validation_gas": 4057893,
+        "validation_steps": 26682,
+        "signature_felts": 42,
+        "tx_hash": "0x443937fa1c999fd9c4ecb0a6a01b98e059a7742ede235bd2e149265b771bc76",
+        "block": 22,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1a1c5b677377faefb1a012df1efff5d772591ea3e3a969c53a566692dd2e2d6"
+      },
+      {
+        "validation_gas": 4057893,
+        "validation_steps": 26682,
+        "signature_felts": 42,
+        "tx_hash": "0xb9e5f525fcfe82dbd02b1ecb597af026118d8bfe2203fe58bf8d85b34413e1",
+        "block": 23,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1a1c5b677377faefb1a012df1efff5d772591ea3e3a969c53a566692dd2e2d6"
+      },
+      {
+        "validation_gas": 4046973,
+        "validation_steps": 26582,
+        "signature_felts": 42,
+        "tx_hash": "0x25ed0c262789bf6cf259f14c30f4f68405eafc6719464ade97af773df39095e",
+        "block": 24,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1a1c5b677377faefb1a012df1efff5d772591ea3e3a969c53a566692dd2e2d6"
+      }
+    ],
+    "lms-ground": [
+      {
+        "validation_gas": 22952447,
+        "validation_steps": 27686,
+        "signature_felts": 217,
+        "tx_hash": "0x48205bc841ec5566606fb327309308858e2b744064075f04ff182f8810ed36e",
+        "block": 32,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1763902f5bf84efb463578b271e1cd77a41ff54aee42b0068406ecaf41fbbc5"
+      },
+      {
+        "validation_gas": 22952447,
+        "validation_steps": 27686,
+        "signature_felts": 217,
+        "tx_hash": "0x64eb225138648373f82b90474c6baddea86b5c80e5ada911062af3140240c3e",
+        "block": 33,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1763902f5bf84efb463578b271e1cd77a41ff54aee42b0068406ecaf41fbbc5"
+      },
+      {
+        "validation_gas": 22952447,
+        "validation_steps": 27686,
+        "signature_felts": 217,
+        "tx_hash": "0x1368e9e9f9b6ac5f20dc6b36ae68ec0184ada972ed8d241d19d823e6d77ffa9",
+        "block": 35,
+        "account_class": "0x6dd5cbae73fb3817abb8c16b10b2b2f384677216fd7c7e2492f5f6716800496",
+        "library_class": "0x1763902f5bf84efb463578b271e1cd77a41ff54aee42b0068406ecaf41fbbc5"
+      }
+    ]
+  }
+}

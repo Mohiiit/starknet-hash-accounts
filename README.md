@@ -14,9 +14,9 @@ If you are reviewing this, start with [PROTOCOL.md](PROTOCOL.md). It covers both
 
 ## Signed transfers through Argent
 
-![Gas, raw steps, signature felts and whole-block proof time for the three Argent accounts](results/argent-transfers.png)
+![Argent signature profiles ranked by validation gas, with raw steps, signature felts, SNOS transaction steps and whole-block proof times](results/argent-transfers.png)
 
-2026-12-11 UTC · Isolated Madara run. The same campaign generated and verified the nine whole-block STWO proofs. [Per-account measurements](results/argent-transfers.md) · [Benchmark methods](benchmarks/README.md)
+2026-12-11 UTC · Isolated Madara run. The figure covers 49 distinct account profiles and separates admitted transfers from rejected signatures. The ratchet campaign generated and verified nine whole-block STWO proofs. [Per-campaign measurements](results/argent-transfers.md) · [Coverage and scope](benchmarks/argent-ratchets/COVERAGE.md) · [Benchmark methods](benchmarks/README.md)
 
 The [archived comparison](https://github.com/Mohiiit/cairo-signature-benchmarks/blob/c543485c7e306f4b9b253996bd6c210a546e25c9/results/dec08-accepted.png) includes Falcon-512 SHAKE, cached ML-DSA-44, leanXMSS, leanSPHINCS and LMS variants. The [full measurement index](https://github.com/Mohiiit/cairo-signature-benchmarks/blob/c543485c7e306f4b9b253996bd6c210a546e25c9/results/samples.csv) includes both admitted and rejected configurations.
 
