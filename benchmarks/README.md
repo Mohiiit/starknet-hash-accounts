@@ -82,3 +82,19 @@ Both sets of benches use leanVM `7ae421f`, the experimental prover at log invers
 | 1200 / 16 / 24624 | 7,411,715 | 228,488 | 5.890 s | 15.536 s | 40.81 ms |
 
 The GRANDPA fixture verifies leanXMSS in place of deployed Ed25519 and hashes ancestry headers with Keccak-256. The BABE fixture replaces sr25519 seals and the schnorrkel VRF, uses Keccak-256 header hashes, and assumes an externally established epoch commitment. Avail's deployed header hash is BLAKE2b-256. The results measure these modified guests; deployed-chain compatibility, epoch changes, fork choice and state execution require separate evidence. [Upstream comparison with Avail's consensus rules](https://github.com/availproject/pqc-bench/blob/6cdc5c5695ad2c8300a1e9a608fa269418f98aac/signatures/lean-xmss/README.md#compared-with-avails-grandpa)
+
+## Continuous signed-transfer reports
+
+Each branch push and pull request runs the native Cairo tests and paired efficiency checks. A separate job starts a disposable Madara node on a GitHub-hosted Linux runner and submits three signed transfers per Argent account. Its run summary includes the validation table. The **argent-readme-preview** artifact contains the rendered PNG, proposed README, Markdown report and underlying transfer observations. The report also indexes the earlier Argent campaigns from the pinned archive.
+
+A successful push to the repository's default branch publishes the generated files together under `results/` and updates the README. The publisher needs permission to write repository contents and must be allowed by the branch rules. Other branches receive a downloadable preview.
+
+The standard runner measures validation gas, validation steps and signature felts. When available, a separately dated proof panel shows the last retained whole-block STWO campaign and its own unchanged Argent control. The image and account/verifier class hashes must match before those reference timings appear. Each successful default-branch proof run replaces the retained evidence used by subsequent previews. To collect fresh SNOS/STWO evidence on default-branch pushes and manual default-branch runs, configure these repository Actions variables on a dedicated, ephemeral Linux x86-64 runner image with Docker, six proving threads and at least 48 GiB available to the prover:
+
+| Variable | Value |
+|---|---|
+| `ARGENT_PROVER_RUNNER` | Configured high-memory runner label. Use a GitHub-hosted larger runner with a custom image for a public repository. |
+| `ARGENT_GENERATE_PIE` | Absolute path to the pinned SNOS `generate-pie` executable on that image. |
+| `ARGENT_PROVING_SRC` | Build directory containing the pinned release-mode STWO prover and verifier. |
+
+Build the binaries into the runner image using the [pinned public SNOS/STWO instructions](https://github.com/Mohiiit/cairo-signature-benchmarks/blob/c543485c7e306f4b9b253996bd6c210a546e25c9/reproduction/README.md). Fresh proof timings appear only after all nine proofs verify. Fork pull requests use the ordinary GitHub-hosted runner and a read-only job.

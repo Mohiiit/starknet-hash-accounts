@@ -1,0 +1,133 @@
+--- a/src/multiowner_account/account_interface.cairo
++++ b/src/multiowner_account/account_interface.cairo
+@@ -14,6 +14,8 @@
+         owner: Signer,
+         guardian: Option<Signer>,
+         verifier_class: felt252,
++        ratchet_id: felt252,
++        ratchet_root: felt252,
+     ) -> felt252;
+
+     /// @notice Updates the security period for escapes
+--- a/src/multiowner_account/argent_account.cairo
++++ b/src/multiowner_account/argent_account.cairo
+@@ -190,12 +190,14 @@
+     #[constructor]
+     fn constructor(
+         ref self: ContractState, owner: Signer, guardian: Option<Signer>, verifier_class: felt252,
++        ratchet_id: felt252, ratchet_root: felt252,
+     ) {
+-        if let Signer::HashOwner(_) = owner {
+-            argent::signer::signer_signature::install_verifier(verifier_class);
+-        } else {
+-            assert(verifier_class == 0, 'argent/unexpected-verifier');
++        let commitment = match owner {
++            Signer::HashOwner(key) => key,
++            _ => panic_with_felt252('argent/ratchet-owner-only'),
+         };
++        assert(guardian.is_none(), 'argent/ratchet-no-guardian');
++        argent::signer::signer_signature::install_verifier(verifier_class, commitment, ratchet_id, ratchet_root);
+         let owner_guid = self.owner_manager.initialize(owner);
+         let guardian_guid_or_zero = if let Option::Some(guardian) = guardian {
+             self.guardian_manager.initialize(guardian)
+@@ -235,6 +237,7 @@
+                         account_address: exec_info.contract_address,
+                     );
+             }
++            argent::signer::signer_signature::advance_verified_ratchet(tx_info.signature);
+             VALIDATED
+         }
+
+@@ -385,7 +388,9 @@
+             let tx_info = get_tx_info();
+             assert_correct_declare_version(tx_info.version);
+             assert(tx_info.paymaster_data.is_empty(), 'argent/unsupported-paymaster');
++            assert_only_protocol(starknet::get_caller_address());
+             self.assert_valid_account_signature_raw(tx_info.transaction_hash, tx_info.signature);
++            argent::signer::signer_signature::advance_verified_ratchet(tx_info.signature);
+             VALIDATED
+         }
+
+@@ -396,11 +401,15 @@
+             owner: Signer,
+             guardian: Option<Signer>,
+             verifier_class: felt252,
++            ratchet_id: felt252,
++            ratchet_root: felt252,
+         ) -> felt252 {
+             let tx_info = get_tx_info();
+             assert_correct_deploy_account_version(tx_info.version);
+             assert(tx_info.paymaster_data.is_empty(), 'argent/unsupported-paymaster');
++            assert_only_protocol(starknet::get_caller_address());
+             self.assert_valid_account_signature_raw(tx_info.transaction_hash, tx_info.signature);
++            argent::signer::signer_signature::advance_verified_ratchet(tx_info.signature);
+             VALIDATED
+         }
+
+--- a/src/signer/signer_signature.cairo
++++ b/src/signer/signer_signature.cairo
+@@ -18,25 +18,44 @@
+ const WEBAUTHN_SIGNER_TYPE: felt252 = 'Webauthn Signer';
+
+ use starknet::SyscallResultTrait;
++use core::num::traits::Zero;
+ const HASH_OWNER_TYPE: felt252 = 'Argent Hash Owner';
+ fn verifier_slot() -> starknet::StorageAddress {
+     selector!("argent_hash_owner_verifier_v1").try_into().unwrap()
+ }
+
+ // This experiment pins the verifier during construction. Caller data cannot select the class.
+-pub fn install_verifier(verifier: felt252) {
++pub fn install_verifier(verifier: felt252, owner: NonZero<felt252>, id: felt252, root: felt252) {
+     assert(verifier != 0, 'argent/missing-verifier');
+     starknet::syscalls::storage_write_syscall(0, verifier_slot(), verifier).unwrap_syscall();
++    starknet::syscalls::library_call_syscall(
++        verifier.try_into().unwrap(), selector!("initialize"), array![owner.into(), id, root].span(),
++    ).unwrap_syscall();
++}
++
++/// Commits the successor only after Argent has accepted the transaction's sole hash owner.
++pub fn advance_verified_ratchet(signature: Span<felt252>) {
++    assert(signature.len() >= 6, 'argent/ratchet-envelope');
++    assert(*signature.at(0) == 1 && *signature.at(1) == 5, 'argent/ratchet-owner-only');
++    let length: felt252 = (signature.len() - 4).into();
++    assert(*signature.at(3) == length, 'argent/ratchet-length');
++    let class = starknet::syscalls::storage_read_syscall(0, verifier_slot()).unwrap_syscall();
++    starknet::syscalls::library_call_syscall(
++        class.try_into().unwrap(), selector!("advance"), array![*signature.at(4), *signature.at(5)].span(),
++    ).unwrap_syscall();
+ }
+
+ #[inline(never)]
+ fn is_valid_hash_owner(hash: felt252, key_hash: NonZero<felt252>, signature: Span<felt252>) -> bool {
++    if hash != starknet::get_tx_info().unbox().transaction_hash || !starknet::get_caller_address().is_zero() {
++        return false;
++    }
+     let library: starknet::ClassHash = starknet::syscalls::storage_read_syscall(0, verifier_slot())
+         .unwrap_syscall().try_into().unwrap();
+     let mut calldata: Array<felt252> = array![key_hash.into(), hash];
+     signature.serialize(ref calldata);
+     let result = starknet::syscalls::library_call_syscall(
+-        library, selector!("verify_falcon"), calldata.span(),
++        library, selector!("verify_ratchet"), calldata.span(),
+     );
+     match result {
+         Result::Ok(data) => data.len() == 1 && *data.at(0) == 1,
+@@ -309,16 +328,8 @@
+     #[inline(always)]
+     fn is_valid_signature(self: SignerSignature, hash: felt252) -> bool {
+         match self {
+-            SignerSignature::Starknet((signer, signature)) => is_valid_starknet_signature(hash, signer, signature),
+-            SignerSignature::Secp256k1((
+-                signer, signature,
+-            )) => is_valid_secp256k1_signature(hash.into(), signer.pubkey_hash.into(), signature),
+-            SignerSignature::Secp256r1((
+-                signer, signature,
+-            )) => is_valid_secp256r1_signature(hash.into(), signer, signature),
+-            SignerSignature::Eip191((signer, signature)) => is_valid_eip191_signature(hash, signer, signature),
+-            SignerSignature::Webauthn((signer, signature)) => is_valid_webauthn_signature(hash, signer, signature),
+             SignerSignature::HashOwner((key_hash, signature)) => is_valid_hash_owner(hash, key_hash, signature),
++            _ => false,
+         }
+     }
+

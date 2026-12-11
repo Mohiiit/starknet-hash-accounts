@@ -10,6 +10,14 @@ If you are reviewing this, start with [PROTOCOL.md](PROTOCOL.md). It covers both
 - **Fully standard account: at most 22.26M.** The [ground ratchet](#the-ground-ratchet-fully-standard) uses only NIST SP 800-208 LMS parameter sets (SHAKE256/192), and its signatures are plain RFC 8554 signatures that the independent pyhsslms library verifies. Every signature the account accepts validates for at most 22,255,486 L2 gas, 7.4% below that contest record.
 - **A deployable wallet.** [`pq-accounts`](pq-accounts) has the ratchet as a SNIP-6 account (`ratchet-blake2s`), with a stateful signer, the SLH-DSA backup key for restores, and an MCP server locked to it. On a local devnet an AI agent with only those tools deployed it, paid, rotated with the backup key and paid again.
 
+<!-- argent-benchmark:start -->
+
+## Signed transfers through Argent
+
+Each benchmark run produces a README image and a table of validation gas, raw steps, signature felts and available whole-block STWO proof times. The [December campaign image](https://github.com/Mohiiit/cairo-signature-benchmarks/blob/c543485c7e306f4b9b253996bd6c210a546e25c9/results/dec08-accepted.png) covers Falcon-512, ML-DSA-44 and the hash-based accounts. See the [complete sample index](https://github.com/Mohiiit/cairo-signature-benchmarks/blob/c543485c7e306f4b9b253996bd6c210a546e25c9/results/samples.csv) and [reproduction methods](benchmarks/README.md).
+
+<!-- argent-benchmark:end -->
+
 ## Results
 
 All figures are L2 gas inside an account's `__validate__`, from `scripts/run_bench.py` and pinned in `efficiency_baseline.json`. The validation cap is 100,000,000 L2 gas. Felts are what the account receives on chain; bytes are each scheme's own wire encoding.
@@ -89,7 +97,7 @@ Credits: OpenZeppelin for the upstream repository and harness (MIT), RFC 8554, R
 
 # PQ verifiers for Starknet accounts
 
-[![CI](https://img.shields.io/github/actions/workflow/status/OpenZeppelin/cairo-pq-verifiers/efficiency.yml?branch=main&label=CI)](https://github.com/OpenZeppelin/cairo-pq-verifiers/actions/workflows/efficiency.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/SamrendraS/starknet-hash-accounts/efficiency.yml?branch=hash-accounts&label=CI)](https://github.com/SamrendraS/starknet-hash-accounts/actions/workflows/efficiency.yml)
 
 _Comparing candidate post-quantum signature verifiers for a Starknet account by their
 verification cost._

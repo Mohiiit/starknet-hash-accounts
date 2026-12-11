@@ -6,13 +6,19 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   ratchet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
 
       - name: Read toolchain versions
         id: versions
@@ -33,3 +39,110 @@ jobs:
 
       - name: Check efficiency ratchet
         run: python3 scripts/check_efficiency.py
+
+  argent:
+    name: Signed Argent transfers
+    runs-on: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.ARGENT_PROVER_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned account sources and fixtures
+        run: git submodule update --init benchmarks/argent
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install benchmark tools
+        run: |
+          bash scripts/install_argent_tools.sh "$RUNNER_TEMP/benchmark-tools"
+          echo "$RUNNER_TEMP/benchmark-tools/bin" >> "$GITHUB_PATH"
+          echo "SCARB210=$RUNNER_TEMP/benchmark-tools/bin/scarb-argent" >> "$GITHUB_ENV"
+          python -m pip install matplotlib==3.10.8
+          npm ci --prefix benchmarks/argent/contracts/accounts-and-lattice/tools --ignore-scripts --no-audit --no-fund
+      - name: Submit signed transfers to a disposable devnet
+        env:
+          PROVE: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.ARGENT_PROVER_RUNNER != '' }}
+          GENERATE_PIE: ${{ vars.ARGENT_GENERATE_PIE }}
+          PROVING_SRC: ${{ vars.ARGENT_PROVING_SRC }}
+        run: |
+          args=()
+          if [[ "$PROVE" == true ]]; then
+            test -x "${GENERATE_PIE:?set ARGENT_GENERATE_PIE on the proof runner}"
+            test -x "${PROVING_SRC:?set ARGENT_PROVING_SRC on the proof runner}/target/release/verify-bench-proof"
+            args+=(--generate-pie "$GENERATE_PIE" --proving-src "$PROVING_SRC")
+          fi
+          python benchmarks/argent-ratchets/run.py --output results/argent-ratchets.json "${args[@]}"
+      - name: Render image, accessible report and README
+        env:
+          PROVE: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.ARGENT_PROVER_RUNNER != '' }}
+        run: |
+          ref=()
+          if [[ -f benchmarks/argent-ratchets/reference.json ]]; then
+            ref+=(--proof-reference benchmarks/argent-ratchets/reference.json)
+          fi
+          python scripts/argent_report.py --run results/argent-ratchets.json "${ref[@]}" \
+            --source "GitHub Actions #${GITHUB_RUN_NUMBER} · ${GITHUB_SHA:0:12}"
+          if [[ "$PROVE" == true ]]; then
+            cp results/argent-ratchets.json benchmarks/argent-ratchets/reference.json
+          fi
+          cat results/argent-transfers.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload README preview and benchmark evidence
+        id: preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: argent-readme-preview
+          if-no-files-found: error
+          path: |
+            README.md
+            results/argent-ratchets.json
+            results/argent-transfers.md
+            results/argent-transfers.png
+            benchmarks/argent-ratchets/reference.json
+      - name: Link complete preview
+        env:
+          ARTIFACT_URL: ${{ steps.preview.outputs.artifact-url }}
+        run: printf '\n[Download README, image and raw measurements](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish default-branch benchmark
+    needs: [ratchet, argent]
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-argent-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: argent-readme-preview
+          path: ${{ runner.temp }}/argent-preview
+      - name: Publish image, report, raw observations and README together
+        run: |
+          current_tip() { git ls-remote origin "$GITHUB_REF" | cut -f1; }
+          if [[ "$(current_tip)" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this report." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          files=(README.md results/argent-ratchets.json results/argent-transfers.md results/argent-transfers.png)
+          if [[ -f "$RUNNER_TEMP/argent-preview/benchmarks/argent-ratchets/reference.json" ]]; then
+            files+=(benchmarks/argent-ratchets/reference.json)
+          fi
+          for file in "${files[@]}"; do cp "$RUNNER_TEMP/argent-preview/$file" "$file"; done
+          git add -- "${files[@]}"
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs(results): publish Argent benchmark run #$GITHUB_RUN_NUMBER"
+          if ! git push origin "HEAD:$GITHUB_REF"; then
+            if [[ "$(current_tip)" != "$GITHUB_SHA" ]]; then
+              echo "A newer push superseded this report." >> "$GITHUB_STEP_SUMMARY"
+            else
+              exit 1
+            fi
+          fi
